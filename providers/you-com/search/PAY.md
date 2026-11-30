@@ -16,13 +16,40 @@ endpoints:
           unit: requests
           scale: 1
           tiers:
-            - price_usd: 0.005
+            - price_usd: 0.105
+  - method: GET
+    path: "v1/agents/search"
+    resource: search
+    description: "Search the web and news via the Agents API path, with the same pricing and response shape as v1/search"
+    pricing:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+          tiers:
+            - price_usd: 0.105
+  - method: POST
+    path: "v1/agents/search"
+    resource: search
+    description: "Search the web and news via a POST to the Agents API path, with the same pricing and response shape as v1/search"
+    pricing:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+          tiers:
+            - price_usd: 0.105
 ---
 
-Real-time web search built for LLMs and agents. One GET call returns ranked
+Real-time web search built for LLMs and agents. One call returns ranked
 results grouped into `results.web` and `results.news`, each with `url`,
 `title`, and `description`; web results also carry query-matched `snippets`.
 Response `metadata` includes the query, a `search_uuid`, and latency.
+
+The catalog price is the maximum reachable cost: $0.105, which is the base
+$0.005 plus $0.001 per result when `livecrawl` is on and `count` is 100.
+The 402 for a given request may be lower, depending on `count` and whether
+`livecrawl` is set.
 
 Query parameters: `query` (required), `count` (1 to 100, default 10),
 `livecrawl` (`web` | `news` | `all`, fetches live page contents for results),
@@ -30,11 +57,9 @@ Query parameters: `query` (required), `count` (1 to 100, default 10),
 `YYYY-MM-DDtoYYYY-MM-DD` range), `language`, and domain filters.
 
 Payment is x402 V2, quoted in USDC on Solana mainnet and Base, with no API key
-and no account. The base call is $0.005. Adding `livecrawl` raises the quote
-by $0.001 per result, so `count=10` with livecrawl quotes $0.015. The same
-endpoint also advertises MPP terms (USDC on Tempo) in the same 402. If you
-need a POST form, `/v1/agents/search` accepts machine payments on both GET and
-POST with identical pricing and response shape.
+and no account. The same 402 also advertises MPP terms (USDC on Tempo).
+`/v1/search` is GET. `/v1/agents/search` accepts machine payments on both GET
+and POST, with identical pricing and response shape.
 
 ## Spend-aware usage
 

@@ -16,7 +16,7 @@ endpoints:
           unit: requests
           scale: 1
           tiers:
-            - price_usd: 0.11
+            - price_usd: 0.50
 ---
 
 Agentic research on financial questions, running multiple searches over a
@@ -26,10 +26,9 @@ company questions where an agent needs reasoning plus citations rather than
 raw search results.
 
 JSON body: `input` (the financial question, required) and `research_effort`
-(the depth tier, default `deep`). Pricing is fixed per tier: `deep` is $0.11
-and `exhaustive` is $0.50 per call. The 402 is issued before the body is
-validated, so the quote always reflects the tier you sent; confirm the tier is
-one the API accepts before paying against the quote.
+(the depth tier). Accepted `research_effort` values are `standard` ($0.055),
+`deep` ($0.11, the default), and `exhaustive` ($0.50). The catalog price is
+the maximum reachable cost, $0.50.
 
 Payment is x402 V2, quoted in USDC on Solana mainnet and Base, with no API key
 and no account. The same 402 also advertises MPP terms (USDC on Tempo). The
@@ -39,12 +38,13 @@ takes 1 to 3 minutes.
 
 ## Spend-aware usage
 
-- Default to `deep` ($0.11). Reach for `exhaustive` ($0.50) only when a deep
-  run has already proven insufficient for the question.
+- Default to `deep` ($0.11), or `standard` ($0.055) for narrower questions.
+  Reach for `exhaustive` ($0.50) only when a cheaper run has already proven
+  insufficient.
 - Ask one well-formed question per call rather than splitting a question into
   several paid runs; the research is multi-step on the server side.
-- For simple fact lookups (a single price, a headline), a $0.005 Web Search
-  call is usually enough; reserve Finance Research for questions that need
-  synthesis across sources.
+- For simple fact lookups (a single price, a headline), a Web Search call is
+  usually enough; reserve Finance Research for questions that need synthesis
+  across sources.
 - Poll the returned `poll_url` for completion instead of resubmitting the
   request; a resubmission is a second paid run.
