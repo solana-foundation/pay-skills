@@ -2,7 +2,7 @@
 name: call402
 title: "Call402"
 description: "Pay-per-call data tools for AI agents: 22 lookups behind one x402 gateway — company, jobs, SEO, domains, patents and more, paid in USDC per successful call."
-use_case: "An agent needs company, hiring, SEO, domain, patent or market data on demand and pays per successful lookup in USDC, with no account or API key."
+use_case: "An agent needs company, hiring, SEO, domain, patent or market data on demand and pays per successful lookup in USDC. Pay-per-call needs no account; optional prepaid API keys are available (POST /v1/prepaid/keys)."
 category: data
 service_url: https://api.call402.dev
 openapi:
@@ -11,7 +11,7 @@ openapi:
 
 # Call402 by SteadyScrape
 
-Pay-per-call data tools for AI agents. 22 lookup tools behind one x402 gateway — no accounts, no API keys, no subscriptions. An agent calls an endpoint, gets a 402 with payment terms, pays in USDC, and receives the result with a signed receipt. Failed, timed-out, or empty calls are never charged.
+Pay-per-call data tools for AI agents. 22 lookup tools behind one x402 gateway, with no subscriptions. Pay-per-call needs no account. Optional prepaid API keys are available (POST /v1/prepaid/keys). An agent calls an endpoint, gets a 402 with payment terms, pays in USDC, and receives the result with a signed receipt. Failed, timed-out, or empty calls are never charged.
 
 ## Provider
 
@@ -32,6 +32,7 @@ Pay-per-call data tools for AI agents. 22 lookup tools behind one x402 gateway �
 - **Asset:** USDC
 - **Networks:** Base (eip155:8453) and Solana (solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp)
 - **Pricing model:** flat price per successful call; failed, timed-out, or empty calls are never settled
+- **Accounts:** pay-per-call needs no account. Optional prepaid API keys can be created at POST /v1/prepaid/keys
 - **Receipts:** every settled result carries a signed provenance receipt; verification endpoint at /v1/receipts/verify
 - **Watches:** 14 tools can also run as scheduled daily/weekly watches, billed per successful check at the same price
 
