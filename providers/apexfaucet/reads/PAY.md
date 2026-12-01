@@ -1,7 +1,7 @@
 ---
 name: reads
 title: "APEX Faucet"
-description: "Paid tools for Solana agents. An unsigned transaction check, a token exit check, a web page as Markdown, a plain web read, a page extract, a delivery score, an EVM token read, an NFT read, a cell sample, and a chat completion. Each unpaid call returns HTTP 402 for USDC on Solana."
+description: "Paid transaction and token exit checks, web reads and extracts, delivery scores, EVM token and NFT info, cell samples, and chat completions. Each unpaid call returns HTTP 402 for USDC on Solana."
 use_case: "Use when an agent on Solana needs to check an unsigned transaction, see if a token can be sold, read a public page, score a paid URL, or take one chat completion, and can pay USDC on Solana."
 category: data
 service_url: https://apexfaucet.xyz
