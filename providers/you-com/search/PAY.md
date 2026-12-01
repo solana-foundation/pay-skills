@@ -17,28 +17,6 @@ endpoints:
           scale: 1
           tiers:
             - price_usd: 0.105
-  - method: GET
-    path: "v1/agents/search"
-    resource: search
-    description: "Search the web and news via the Agents API path, with the same pricing and response shape as v1/search"
-    pricing:
-      dimensions:
-        - direction: usage
-          unit: requests
-          scale: 1
-          tiers:
-            - price_usd: 0.105
-  - method: POST
-    path: "v1/agents/search"
-    resource: search
-    description: "Search the web and news via a POST to the Agents API path, with the same pricing and response shape as v1/search"
-    pricing:
-      dimensions:
-        - direction: usage
-          unit: requests
-          scale: 1
-          tiers:
-            - price_usd: 0.105
 ---
 
 Real-time web search built for LLMs and agents. One call returns ranked
@@ -58,8 +36,11 @@ Query parameters: `query` (required), `count` (1 to 100, default 10),
 
 Payment is x402 V2, quoted in USDC on Solana mainnet and Base, with no API key
 and no account. The same 402 also advertises MPP terms (USDC on Tempo).
-`/v1/search` is GET. `/v1/agents/search` accepts machine payments on both GET
-and POST, with identical pricing and response shape.
+`/v1/search` is GET. `/v1/agents/search` also accepts machine payments on both
+GET and POST, with the same pricing and response shape as `/v1/search`. It is
+documented here in prose only: unauthenticated requests without a payment
+header can be served by the free keyless tier and return HTTP 200, so that
+path is not listed under the paid `endpoints:` frontmatter.
 
 ## Spend-aware usage
 
