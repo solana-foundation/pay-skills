@@ -1,0 +1,544 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DISCO Solana Risk-Firewall x402 API",
+    "version": "2.2.0",
+    "description": "Sub-second deterministic pre-swap risk screening for Solana AI trading agents, bots, and consumer wallets. Combines on-chain canonical PumpSwap graduation proofs, real non-zero holder counts, launch-insider dump forensics, and deployer rug history into a single ~550-byte allow/warn/block response. Grounded in live outcome calibration at /v1/track-record.",
+    "contact": {
+      "name": "DISCO",
+      "url": "https://trydisco.net/docs/firewall"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://trydisco.net",
+      "description": "Production"
+    }
+  ],
+  "paths": {
+    "/v1/x402/firewall/solana/{mint}": {
+      "get": {
+        "operationId": "checkSolanaFirewallX402",
+        "summary": "Run Solana pre-swap risk firewall check (x402 USDC)",
+        "description": "Zero-signup machine checkout using the x402 V2 exact Solana USDC scheme on solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp ($0.005 per call). Unpaid calls return HTTP 402 with a base64-encoded x402 V2 PAYMENT-REQUIRED challenge; paid calls retry with PAYMENT-SIGNATURE and bypass the anonymous daily allowance while reusing the 60s shared hot-path cache.",
+        "parameters": [
+          {
+            "name": "mint",
+            "in": "path",
+            "required": true,
+            "description": "Solana SPL or Token-2022 mint address (base58, 32-44 characters).",
+            "example": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9A-Za-z]{32,44}$",
+              "examples": [
+                "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+              ]
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "description": "Set to `evidence` to attach human-readable `reasons` and `notChecked` arrays. Omitted by default to save agent context tokens.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "evidence"
+              ]
+            }
+          },
+          {
+            "name": "PAYMENT-SIGNATURE",
+            "in": "header",
+            "required": false,
+            "description": "Base64-encoded x402 V2 signed Solana USDC payment payload.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payment verified and settled; returns deterministic firewall decision.",
+            "headers": {
+              "PAYMENT-RESPONSE": {
+                "description": "Base64-encoded x402 V2 settlement receipt.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirewallResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid Solana mint address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required — inspect `PAYMENT-REQUIRED` response header for the x402 V2 Solana USDC payment requirements.",
+            "headers": {
+              "PAYMENT-REQUIRED": {
+                "description": "Base64-encoded x402 V2 payment requirements JSON.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Token has no indexed Solana trading data yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Per-minute rate limit exceeded. Respect `Retry-After`.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the next request is allowed.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Upstream RPC/market provider unavailable, global daily circuit breaker active, or x402 endpoint not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "FirewallMetrics": {
+        "type": "object",
+        "required": [
+          "liquidityUsd",
+          "holderCount",
+          "holderCountIsMinimum",
+          "top10Pct",
+          "insidersHeldPct",
+          "creatorSoldPct",
+          "insidersSoldPct",
+          "canonicalPumpGraduation",
+          "priorCreatorRugs",
+          "ageHours"
+        ],
+        "properties": {
+          "liquidityUsd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "holderCount": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "holderCountIsMinimum": {
+            "type": "boolean"
+          },
+          "top10Pct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "insidersHeldPct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "creatorSoldPct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "insidersSoldPct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "canonicalPumpGraduation": {
+            "type": "boolean"
+          },
+          "priorCreatorRugs": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ageHours": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "FirewallCopycat": {
+        "type": "object",
+        "required": [
+          "flagged"
+        ],
+        "properties": {
+          "flagged": {
+            "type": "boolean"
+          },
+          "matched": {
+            "type": "string",
+            "enum": [
+              "symbol",
+              "name",
+              "links",
+              "similar"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "established",
+              "trending"
+            ]
+          },
+          "original": {
+            "type": "object",
+            "required": [
+              "mint",
+              "symbol",
+              "name"
+            ],
+            "properties": {
+              "mint": {
+                "type": "string"
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "RawItem": {
+        "type": "object",
+        "required": [
+          "label",
+          "value",
+          "source",
+          "observedAt"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "observedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "address": {
+            "type": "string"
+          }
+        }
+      },
+      "Reason": {
+        "type": "object",
+        "required": [
+          "checkId",
+          "status",
+          "title",
+          "detail",
+          "figure",
+          "normal",
+          "sources",
+          "raw"
+        ],
+        "properties": {
+          "checkId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "caution",
+              "danger",
+              "unknown"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "short": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "figure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "normal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "likeThis": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "raw": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RawItem"
+            }
+          }
+        }
+      },
+      "NotCheckedItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "FirewallResponse": {
+        "type": "object",
+        "required": [
+          "chain",
+          "mint",
+          "symbol",
+          "name",
+          "priceUsd",
+          "stage",
+          "action",
+          "level",
+          "score",
+          "engineVersion",
+          "cached",
+          "latencyMs",
+          "checkedAt",
+          "riskCodes",
+          "metrics",
+          "copycat"
+        ],
+        "properties": {
+          "chain": {
+            "type": "string",
+            "const": "solana"
+          },
+          "mint": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priceUsd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "stage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "bonding_curve",
+              "pool",
+              null
+            ]
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "warn",
+              "block"
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "no_red_flags",
+              "caution",
+              "danger"
+            ]
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "engineVersion": {
+            "type": "string"
+          },
+          "cached": {
+            "type": "boolean"
+          },
+          "latencyMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "riskCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/FirewallMetrics"
+          },
+          "copycat": {
+            "$ref": "#/components/schemas/FirewallCopycat"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            }
+          },
+          "notChecked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotCheckedItem"
+            }
+          }
+        }
+      },
+      "ApiErrorResponse": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "retryAfterSec": {
+                "type": "integer"
+              },
+              "quota": {
+                "type": "object",
+                "properties": {
+                  "tier": {
+                    "type": "string",
+                    "enum": [
+                      "free_dev",
+                      "pro_api"
+                    ]
+                  },
+                  "limit": {
+                    "type": "integer"
+                  },
+                  "used": {
+                    "type": "integer"
+                  },
+                  "remaining": {
+                    "type": "integer"
+                  },
+                  "resetsAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
