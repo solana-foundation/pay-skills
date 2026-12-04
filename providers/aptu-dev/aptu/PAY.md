@@ -32,7 +32,7 @@ Capabilities:
 The committed OpenAPI document mirrors the live spec at
 `https://aptu.dev/v1/openapi.json`; the endpoint list, per-call USD pricing,
 and free discovery surfaces (x402 manifest, catalog, OpenAPI, x401 demand
-probe, self-check) are all published there and in `https://aptu.dev/v1/catalog`.
+probe) are all published there and in `https://aptu.dev/v1/catalog`.
 
 ## Spend-aware usage
 
