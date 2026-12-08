@@ -1,7 +1,7 @@
 ---
 name: scan
 title: "Nodetrail"
-description: "Pay-per-scan on-chain token and wallet facts on 62 chains: quick, wallet and deep scans, scan trio, creator Fee-Trail and Launch Block reads, paid in USDC via x402 and charged only if delivered."
+description: "Pay-per-scan on-chain token and wallet facts on 63 chains: quick, wallet and deep scans, scan trio, creator Fee-Trail, Launch Block and Payee Check reads, paid in USDC via x402 and charged only if delivered."
 use_case: "Use when an agent needs a token or wallet checked before it acts: contract facts, holder spread, dev history, the first buyers of a pump.fun launch, or where a creator's claimed fees went next."
 category: finance
 service_url: https://nodetrail.io
@@ -37,8 +37,13 @@ Endpoints (all GET, all under `service_url`):
 - `/api/x402/v1/launch-block` — Launch Block read, $0.02. Pass
   `coin=<pump.fun mint>`: who bought in the creation slot and the next two
   slots, how much supply they took, the dev buy and the first funders.
+- `/api/x402/v1/payee-check` — Payee Check, $0.02 ($0.03 with `token`).
+  `address` required; `chain`, `expected`, `token` optional. Facts about the
+  receiving address before you pay it, and a character-by-character
+  comparison with the address you expected; never a verdict. Solana and 0x
+  chains only.
 
-Token scans cover 62 chains. If `chain` is omitted, a 40-character 0x
+Token scans cover 63 chains. If `chain` is omitted, a 40-character 0x
 address is read as base, an address containing "::" as sui, and anything
 else as solana.
 
