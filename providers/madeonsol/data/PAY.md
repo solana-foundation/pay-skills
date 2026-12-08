@@ -11,7 +11,7 @@ openapi:
 
 MadeOnSol sells 39 x402 endpoints of Solana and Robinhood Chain trading data, without API keys or subscriptions. Coverage includes a live trade feed and PnL leaderboards for 1,000+ tracked KOL wallets, KOL coordination signals, hot and trending tokens, token risk scores with named factors, buyer quality, holder censuses, bundle share, cap tables, top traders, 1-minute candles and order flow, wallet PnL, positions and trades, Pump.fun almost-bonded tokens, deployer alerts and deployer bond-rate trajectories.
 
-Prices range from $0.005 to $0.02 per request. Solana routes (`/api/x402/*`) settle in USDC on Solana mainnet. Robinhood Chain routes (`/api/x402/rhc/*`) also accept USDC on Solana (or USDG on Robinhood Chain). Every endpoint lists its exact offers in the 402 challenge and in https://madeonsol.com/.well-known/x402.
+USDC prices range from $0.005 to $0.02 per request. Solana routes (`/api/x402/*`) settle in USDC on Solana mainnet. Robinhood Chain routes (`/api/x402/rhc/*`) also accept USDC on Solana, or USDG on Robinhood Chain at $0.04 per request. Every endpoint lists its exact offers in the 402 challenge and in https://madeonsol.com/.well-known/x402.
 
 ## Spend-aware usage
 
