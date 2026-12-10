@@ -1,0 +1,305 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Lyber wallet-paid inference",
+    "version": "2026-12-11",
+    "description": "Solana-mainnet USDC x402 upto access to JSON Chat Completions on Lyber."
+  },
+  "servers": [
+    {
+      "url": "https://api.lyber.ai/x402"
+    }
+  ],
+  "paths": {
+    "/v1/models": {
+      "get": {
+        "operationId": "listModels",
+        "summary": "List Lyber wallet-payment models and current availability",
+        "description": "List checkpoint identity, live availability, limits and per-model token tariffs.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Current model catalog"
+          },
+          "503": {
+            "description": "Model discovery unavailable"
+          }
+        }
+      }
+    },
+    "/v1/chat/completions": {
+      "post": {
+        "operationId": "chatCompletions",
+        "summary": "Generate a wallet-paid Lyber text completion",
+        "description": "Authorize a bounded Solana USDC deposit through x402 upto, then settle measured token usage. DeepSeek rates per million tokens are $0.29 input, $0.029 cached input and $0.99 output. The full-context-plus-output authorization bound is published in the challenge.",
+        "security": [],
+        "tags": [
+          "openai"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "model",
+                  "messages"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "enum": [
+                      "deepseek-v4.1-flash-1017-abliterated"
+                    ]
+                  },
+                  "messages": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 4096,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "role",
+                        "content"
+                      ],
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "system",
+                            "developer",
+                            "user",
+                            "assistant"
+                          ]
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Text supplied by this conversation participant."
+                        }
+                      }
+                    },
+                    "description": "Conversation messages with a role and text content for each turn."
+                  },
+                  "max_tokens": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 126976
+                  },
+                  "max_completion_tokens": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 126976
+                  },
+                  "stream": {
+                    "type": "boolean",
+                    "const": false,
+                    "default": false
+                  },
+                  "temperature": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "top_p": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              },
+              "example": {
+                "model": "deepseek-v4.1-flash-1017-abliterated",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Reply with a brief hello."
+                  }
+                ],
+                "max_tokens": 256,
+                "stream": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON completion with PAYMENT-RESPONSE settlement receipt",
+            "headers": {
+              "PAYMENT-RESPONSE": {
+                "$ref": "#/components/headers/PaymentResponse"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "OpenAI-compatible JSON Chat Completion.",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Original payment or settlement remains pending; this is not delivered inference. Wait for Retry-After, then replay the saved PAYMENT-SIGNATURE and identical JSON body without a new wallet authorization.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before replaying the original request and proof.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "example": "10"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "state",
+                    "operation_id",
+                    "retry"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "pending"
+                    },
+                    "operation_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "retry": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, model or unsupported delivery mode"
+          },
+          "402": {
+            "description": "x402 v2 upto authorization required. PAYMENT-REQUIRED contains the bounded Solana-mainnet USDC challenge.",
+            "headers": {
+              "PAYMENT-REQUIRED": {
+                "description": "Base64-encoded x402 v2 envelope containing the operation-bound Solana-mainnet USDC upto challenge. Inspect and approve its authorization ceiling before signing.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request/payment conflict or closed payment admission"
+          },
+          "410": {
+            "description": "The paid answer recovery cache has expired",
+            "headers": {
+              "PAYMENT-RESPONSE": {
+                "$ref": "#/components/headers/PaymentResponse"
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid payment authorization"
+          },
+          "502": {
+            "description": "Failed or unserved completion with payment recovery details",
+            "headers": {
+              "PAYMENT-RESPONSE": {
+                "$ref": "#/components/headers/PaymentResponse"
+              }
+            }
+          },
+          "503": {
+            "description": "Payment or model authority unavailable"
+          },
+          "413": {
+            "description": "The JSON request exceeds the 8-MiB body limit."
+          },
+          "429": {
+            "description": "Anonymous quote requests are rate limited. No new payment operation has been admitted. Retry after the specified interval.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retrying an unpaid quote request.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "example": "10"
+              }
+            }
+          }
+        },
+        "x-pay-metering": {
+          "schemes": [
+            "x402-upto"
+          ],
+          "upto": {
+            "max_usd": 0.429794
+          },
+          "variants": [
+            {
+              "param": "model",
+              "value": "deepseek-v4.1-flash-1017-abliterated",
+              "description": "JSON text inference. Cached input is discounted separately by Lyber; see the input-tier notes and live model discovery.",
+              "dimensions": [
+                {
+                  "direction": "input",
+                  "unit": "tokens",
+                  "scale": 1000000,
+                  "tiers": [
+                    {
+                      "price_usd": 0.29,
+                      "notes": "Uncached input list rate. Cached input is charged at $0.029 per million tokens instead of $0.29, not in addition. Lyber settles measured cached and uncached usage with one final micro-USDC rounding boundary."
+                    }
+                  ]
+                },
+                {
+                  "direction": "output",
+                  "unit": "tokens",
+                  "scale": 1000000,
+                  "tiers": [
+                    {
+                      "price_usd": 0.99
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "parameters": [
+          {
+            "name": "PAYMENT-SIGNATURE",
+            "in": "header",
+            "required": false,
+            "description": "Base64-encoded x402 v2 authorization for the original request. Omit to obtain a 402 challenge. A resumable client must save this value before its first paid POST and reuse it unchanged with the identical JSON body after HTTP 202 or a lost connection. A newly signed proof is not recovery.",
+            "schema": {
+              "type": "string",
+              "maxLength": 32768
+            }
+          }
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "openai"
+    }
+  ],
+  "components": {
+    "headers": {
+      "PaymentResponse": {
+        "description": "Base64-encoded settlement receipt for this original payment operation.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
