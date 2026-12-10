@@ -95,3 +95,4 @@ CI probes every endpoint and emits `::warning::` / `::error::` annotations inlin
    - Runs an incremental build (`--only <changed-fqns> --previous-dist prev-dist`) — unchanged providers are copied verbatim.
    - Publishes `dist/` to `gs://pay-skills/v1/`.
 3. `pay skills update` clients refetch the index. Search updates within minutes.
+
