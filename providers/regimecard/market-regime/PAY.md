@@ -36,7 +36,7 @@ be answered is not charged: a payment settles only after the answer is built.
 | `POST /v1/lookup` | $0.01 | For one stock or crypto symbol per call (any US stock, plus the covered crypto list), its typical return and how often it rose over 1 to 12 months when the period started in the current regime. A stock also carries its regime sensitivity versus the S&P 500 and, where it has a page on regimecard.com, up to 5 peer symbols. A symbol with no price data is answered free as not covered. |
 | `GET /v1/lookup` | $0.01 | The same lookup with the symbol in the query: `/v1/lookup?symbol=NVDA`. The same answer, price and payment as the POST. |
 | `POST /v1/batch` | $0.01 per covered symbol | A batch lookup: for up to 100 stock or crypto symbols in one request and one payment, each served symbol's lookup result. It serves the stocks with Regime Card pages and the covered crypto list. A symbol it does not serve is listed and not charged; any other US stock is checked one at a time with `/v1/lookup`. |
-| `GET /v1/crypto` | $0.01 | The current crypto market regime and each covered coin's typical return and how often it rose over 1, 2 and 3 months when the period started in this regime, as historical odds. |
+| `GET /v1/crypto` | $0.01 | The current crypto market regime and each covered token's typical return and how often it rose over 1, 2 and 3 months when the period started in this regime, as historical odds. |
 | `GET /v1/brief` | $0.03 | The live reading, the stress gate, and the scorecard row for the regime of the last settled close: what the S&P 500 did in the 5 and 20 trading days after past readings in that regime. |
 | `GET /v1/sectors` | $0.05 ($0.03 for one sector) | Which sectors and stocks have done best and worst in markets like today's? The ten sectors of the regimecard.com stocks page, ranked by the median typical return of their covered stocks over 1, 2 or 3 months from the current settled regime, each with its five highest and five lowest ranked stocks (typical return, how often it rose, how much history). With one sector named, every covered stock in it, ranked. It covers the stocks with Regime Card pages; any other US stock is checked one at a time with `/v1/lookup`. |
 | `GET /v1/scorecard` | $0.01 | What has the S&P 500 done after past readings in this regime? The scorecard row regimecard.com publishes on its history page for the regime of the last settled close: the S&P 500's typical return, how often it rose and a bad outcome as a downside measure, over the 5 and 20 trading days after past readings in that regime. Any of the five regimes can be asked for by key. |
@@ -73,7 +73,7 @@ regimecard.com (`/verify` and `/api/ledger`) and one sentence: "Each settled
 regime reading is added to a public, hash-linked record the day it is
 published; a correction is a new entry, never an edit." It covers that
 reading (the percentile and the regime label) and nothing else: not the stress
-gate, stock or coin figures, the scorecard, the post-earnings drift tracker, or
+gate, stock or token figures, the scorecard, the post-earnings drift tracker, or
 a live intraday reading.
 
 ## Spend-aware usage
@@ -109,19 +109,19 @@ a live intraday reading.
   `nextUpdateAt` is one time for both: when one hourly update is due to both,
   the time both are expected to be in; otherwise, whichever comes first. Ask
   again then.
-- `/v1/crypto`: the regime is the last settled close (`asOf`), but the coin
+- `/v1/crypto`: the regime is the last settled close (`asOf`), but the token
   figures are recomputed once a day, every day, weekends included. Check
-  `dataAsOf`, the newest day of coin prices in the figures, before asking
-  again. A `settled` status here does not mean the coin figures are unchanged
+  `dataAsOf`, the newest day of token prices in the figures, before asking
+  again. A `settled` status here does not mean the token figures are unchanged
   until the next US trading day.
 - `/v1/lookup`: one symbol per call, $0.01 each. Stock and ETF figures update
-  after each US close and coin figures once a day. The result carries its own
+  after each US close and token figures once a day. The result carries its own
   `asOf`, the session of that symbol's newest price. Check it, not the
   top-level `asOf`, which is the session of the regime.
 - `/v1/batch`: the unpaid answer for a request carries `quote`: the symbols
   asked, the symbols charged, the price per covered symbol and the total, with
   the symbols it will not serve in three lists. `notCovered`: it cannot be
-  served at all (a stock whose price series stopped, a coin written in its
+  served at all (a stock whose price series stopped, a token written in its
   exchange form, an entry that is not a symbol). `unavailable`: covered, with
   no figures right now. `lookupOnly`: a stock outside the ones with Regime Card
   pages, which the batch does not compute and `/v1/lookup` serves, one symbol
