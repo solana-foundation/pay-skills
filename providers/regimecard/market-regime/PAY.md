@@ -85,9 +85,9 @@ a live intraday reading.
   `/v1/scorecard` cost as separate calls ($0.03 for all three). A caller that
   needs only the reading and the stress gate pays less with `/v1/live` and
   `/v1/stress` ($0.02 for both). Each one alone is $0.01.
-- `/v1/crypto` ($0.01) returns every covered coin, over 1, 2 and 3 months. That
-  is no more than one `/v1/lookup` per coin ($0.01 each, over 1 to 12 months),
-  so a caller that needs any coin pays no more for all of them.
+- `/v1/crypto` ($0.01) returns every covered token, over 1, 2 and 3 months.
+  That is no more than one `/v1/lookup` per token ($0.01 each, over 1 to 12
+  months), so a caller that needs any token pays no more for all of them.
 - `/v1/sectors` ($0.05) returns every sector, each with its five highest and
   five lowest covered stocks. A caller that needs one sector pays less with one
   `/v1/sectors?sector=<id>` per sector ($0.03 each, every covered stock in it).
