@@ -24,7 +24,7 @@ factors (mint and freeze authority, LP state, holder distribution).
 KNOWN/SUSPICIOUS verdict with the reasons. `GET /v1/agents/search` searches the
 ERC-8004 registry. `GET /v1/market/price/{symbol}`,
 `GET /v1/flow/etf/{symbol}` (settled T+1 ETF flows with a falsifiable regime
-label), `GET /v1/gas/gas`, `GET /v1/nft/search`, `GET /v1/lineage/guard`.
+label), `GET /v1/gas/{chain}`, `GET /v1/nft/search`, `GET /v1/lineage/guard`.
 
 Prices are fixed per call, $0.001–$0.015 USDC. No accounts, no keys, no signup:
 the first request returns a standard x402 `402` challenge with the accepted
