@@ -16,9 +16,9 @@ openapi:
 
 - **Veto402 Payment Firewall (`/api/x402/pay-sh-guard`, `$0.002`):** Fail-closed autonomous payment firewall for Solana `pay.sh` agents. Verifies live HTTP 402 price caps and `payTo` wallet pinning, inspects raw base64 Solana SPL transaction bytes before signing (blocking drainer opcodes and non-USDC transfers), and scans paid API responses for indirect prompt injections with Ed25519-signed ALLOW/WARN/BLOCK receipts. Live ecosystem monitor at `https://apix402data.com/veto402`.
 - **Solana DeFi & Security Suite:** Keyless Jupiter swap quotes with resolved symbols and UI amounts (`/api/solana/jupiter-quote`, `$0.002`), deterministic Solana transaction decoding with exact Decimal balance math (`/api/solana/tx-decode`, `$0.002`), live Rug-Radar-scored new launches (`/api/solana/new-launches`, `$0.003`), SPL token risk (`/api/solana/token-risk`), wallet holdings (`/api/solana/wallet-holdings`), priority fees (`/api/solana/priority-fee`), and Solana JSON-RPC (`/api/rpc`).
-- **Multi-Chain Honeypot & Rug-Pull Radar:** EVM & Solana honeypot detector (`/api/security/rug-radar`, `$0.005`) combining GoPlus, Honeypot.is, RugCheck, DexScreener, and deterministic risk scoring.
+- **Multi-Chain Honeypot & Rug-Pull Radar:** EVM & Solana honeypot detector (`/api/security/rug-radar`, `$0.005`) combining live EVM bytecode/calldata simulation, Solana SPL & Token-2022 mint/authority inspection, DEX liquidity-lock verification, and deterministic risk scoring.
 - **Web, News & Company Intelligence:** Live multi-engine web search (`/api/search`), 75+ RSS news aggregation (`/api/news`, `/api/crypto/news`), SEC EDGAR company financials & filings (`/api/company`), and clean markdown extraction (`/api/clean-url`).
-- **Prediction Markets & x402 Trust Oracle:** Polymarket live odds (`/api/markets/polymarket`), DeFi yields, whale flows, and 136,500+ probed x402 endpoints with offline-verifiable Ed25519 JWKS attestations (`/.well-known/x402pilot-jwks.json`).
+- **Prediction Markets & x402 Trust Oracle:** Polymarket live odds (`/api/markets/polymarket`), DeFi yields, whale flows, and 138,000+ probed x402 endpoints with offline-verifiable Ed25519 JWKS attestations (`/.well-known/x402pilot-jwks.json`).
 
 ## Spend-aware usage
 
