@@ -1,0 +1,241 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Ratum Vault API",
+    "version": "0.2.0",
+    "description": "Stateless Solana transaction-builder, vault discovery, and cryptographic bytecode verification API for Ratum — an immutable, formally verified Lean 4 SPL Token vault on Solana Mainnet (raTm2F2agsf3k66D9daJbbF65LcdYvopt166dasnWGe). All write endpoints return unsigned base64 Solana transactions so agents retain 100% local key custody."
+  },
+  "servers": [
+    {
+      "url": "https://api.ratum.xyz"
+    }
+  ],
+  "paths": {
+    "/v1/verify": {
+      "get": {
+        "operationId": "verifyProgram",
+        "summary": "Verify on-chain Ratum bytecode SHA-256 and immutability",
+        "description": "Fetches live Mainnet ProgramData for Ratum, hashes the 9,880-byte sBPF v3 ELF binary, checks upgrade authority is burned, and returns cryptographic attestation.",
+        "responses": {
+          "200": {
+            "description": "Verification attestation JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verified": { "type": "boolean" },
+                    "programId": { "type": "string" },
+                    "programDataAddress": { "type": "string" },
+                    "immutable": { "type": "boolean" },
+                    "sha256": { "type": "string" },
+                    "expectedSha256": { "type": "string" },
+                    "deployedSlot": { "type": "string" },
+                    "bytecodeSizeBytes": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/vaults/{authority}": {
+      "get": {
+        "operationId": "listVaults",
+        "summary": "List all Ratum vaults and live SPL balances for an authority",
+        "description": "Queries Solana Mainnet for all 81-byte Ratum Vault PDAs owned by the given authority public key and batch-fetches live SPL Token balances, mints, timelock slots, and lock status.",
+        "parameters": [
+          {
+            "name": "authority",
+            "in": "path",
+            "required": true,
+            "description": "Base58 Solana authority public key",
+            "schema": {
+              "type": "string",
+              "example": "AUUS7u89RLATyD2tkSvqQW4ZVT5U3daGoyh3ZpAvKpLs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authority vault inventory with live SPL balances",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "authority": { "type": "string" },
+                    "programId": { "type": "string" },
+                    "currentSlot": { "type": "integer" },
+                    "count": { "type": "integer" },
+                    "vaults": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "vaultPda": { "type": "string" },
+                          "tokenAccount": { "type": "string" },
+                          "mint": { "type": "string" },
+                          "balanceRaw": { "type": "string" },
+                          "unlockSlot": { "type": "string" },
+                          "mode": { "type": "string", "enum": ["standard", "timed", "honeypot"] },
+                          "locked": { "type": "boolean" },
+                          "bump": { "type": "integer" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required (x402 USDC on Solana Mainnet)"
+          }
+        }
+      }
+    },
+    "/v1/tx/init": {
+      "post": {
+        "operationId": "buildInitVaultTx",
+        "summary": "Generate an unsigned atomic InitVault Solana transaction",
+        "description": "Constructs an unsigned base64 Solana transaction that creates a fresh SPL Token account owned by the canonical Ratum Vault PDA and initializes the 81-byte Vault state in one atomic transaction. The caller signs and submits locally.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["authority", "mint", "tokenAccount"],
+                "properties": {
+                  "authority": {
+                    "type": "string",
+                    "description": "Base58 vault authority & rent payer public key",
+                    "example": "AUUS7u89RLATyD2tkSvqQW4ZVT5U3daGoyh3ZpAvKpLs"
+                  },
+                  "mint": {
+                    "type": "string",
+                    "description": "Base58 SPL Token mint address (e.g. USDC)",
+                    "example": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+                  },
+                  "tokenAccount": {
+                    "type": "string",
+                    "description": "Base58 public key of a fresh uninitialized keypair that will hold the vaulted SPL tokens (must co-sign the transaction)",
+                    "example": "9C2yPNeUYNnKGCgPboChtkwxMKPo3RPhyrP64oFxDtc7"
+                  },
+                  "unlockSlot": {
+                    "type": "string",
+                    "description": "u64 unlock slot: '0' for standard vault, >0 for timed lock, '18446744073709551615' for permanent honeypot",
+                    "default": "0",
+                    "example": "0"
+                  }
+                }
+              },
+              "example": {
+                "authority": "AUUS7u89RLATyD2tkSvqQW4ZVT5U3daGoyh3ZpAvKpLs",
+                "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+                "tokenAccount": "9C2yPNeUYNnKGCgPboChtkwxMKPo3RPhyrP64oFxDtc7",
+                "unlockSlot": "0"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Unsigned base64 Solana transaction and derived Vault PDA",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "programId": { "type": "string" },
+                    "vaultPda": { "type": "string" },
+                    "bump": { "type": "integer" },
+                    "tokenAccount": { "type": "string" },
+                    "unlockSlot": { "type": "string" },
+                    "recentBlockhash": { "type": "string" },
+                    "transactionBase64": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required (x402 USDC on Solana Mainnet)"
+          }
+        }
+      }
+    },
+    "/v1/tx/withdraw": {
+      "post": {
+        "operationId": "buildWithdrawTx",
+        "summary": "Generate an unsigned Withdraw Solana transaction",
+        "description": "Reads the on-chain Ratum Vault PDA, verifies its token account, and constructs an unsigned base64 Solana transaction to withdraw SPL tokens to the destination token account. The authority signs locally.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["authority", "vaultPda", "destTokenAccount", "amount"],
+                "properties": {
+                  "authority": {
+                    "type": "string",
+                    "description": "Base58 vault authority public key",
+                    "example": "AUUS7u89RLATyD2tkSvqQW4ZVT5U3daGoyh3ZpAvKpLs"
+                  },
+                  "vaultPda": {
+                    "type": "string",
+                    "description": "Base58 individual Ratum Vault state PDA address (not the program ID). Use the vaultPda returned by POST /v1/tx/init or GET /v1/vaults/{authority}.",
+                    "example": "3nyYutFzdnZE4bpeyoJEFJcmeyyRYSRzNcUi6w77wPhW"
+                  },
+                  "destTokenAccount": {
+                    "type": "string",
+                    "description": "Base58 destination SPL Token account",
+                    "example": "9C2yPNeUYNnKGCgPboChtkwxMKPo3RPhyrP64oFxDtc7"
+                  },
+                  "amount": {
+                    "type": "string",
+                    "description": "Raw u64 token amount in base units",
+                    "example": "1000000"
+                  }
+                }
+              },
+              "example": {
+                "authority": "AUUS7u89RLATyD2tkSvqQW4ZVT5U3daGoyh3ZpAvKpLs",
+                "vaultPda": "3nyYutFzdnZE4bpeyoJEFJcmeyyRYSRzNcUi6w77wPhW",
+                "destTokenAccount": "9C2yPNeUYNnKGCgPboChtkwxMKPo3RPhyrP64oFxDtc7",
+                "amount": "1000000"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Unsigned base64 Solana Withdraw transaction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "programId": { "type": "string" },
+                    "vaultPda": { "type": "string" },
+                    "tokenAccount": { "type": "string" },
+                    "destTokenAccount": { "type": "string" },
+                    "amount": { "type": "string" },
+                    "recentBlockhash": { "type": "string" },
+                    "transactionBase64": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required (x402 USDC on Solana Mainnet)"
+          }
+        }
+      }
+    }
+  }
+}
