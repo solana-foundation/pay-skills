@@ -65,5 +65,5 @@ language model.
 - One `api/stablecoin-depeg-watch` call covers every USD stablecoin above the floor; set
   `minMarketCapUsd` or `limit` instead of calling per coin. The depeg watch refreshes every 15 minutes
   and the other three screens every 30 minutes, so reuse an answer inside that window.
-- On x402, a failed call (4xx or 5xx) to any of these routes is not charged: each runs first and
+- A failed call paid in USDC or USDG over x402 (4xx or 5xx) to any of these routes is not charged: each runs first and
   settles only after a successful answer.
