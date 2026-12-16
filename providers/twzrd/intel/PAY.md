@@ -1,8 +1,8 @@
 ---
 name: intel
 title: "TWZRD Agent Intel"
-description: "Pre-spend seller risk for Solana and Base x402 payees: returns a wash-risk label, fleet share, payer count, tier, and score for a seller wallet from observed settlement-graph shape."
-use_case: "Use when screening a Solana or Base x402 seller before paying: check wash-traded or fleet-dominated revenue, then fetch a quick seller risk score by wallet before a larger payment."
+description: "Pre-spend seller risk for Solana x402 payees, payment on Solana or Base: returns a wash-risk label, fleet share, payer count, tier, and score for a seller wallet from observed settlement-graph shape."
+use_case: "Use when screening a Solana x402 seller wallet before paying, payment on Solana or Base: check wash-traded or fleet-dominated revenue, then fetch a quick seller risk score by wallet before a larger payment."
 category: security
 service_url: https://intel.twzrd.xyz
 openapi:
