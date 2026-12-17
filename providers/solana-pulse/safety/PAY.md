@@ -2,7 +2,7 @@
 name: safety
 title: "Solana Pulse"
 description: "Pay-per-call safety checks for Solana: check a transaction before signing (drainers, wrong recipient or amount, failures), confirm it matches the request, known token traps, and whether the address you send to can use the money."
-use_case: "Use before an agent signs any Solana transaction (check_tx, tx_matches), before buying or accepting a token (find_token, token_safety, rug_check), before sending money to an address (send_check, check_address), and to read what a transaction or wallet really did (read_transaction, read_wallet)."
+use_case: "Use when checking a Solana transaction before signing (drainers, wrong recipient or amount, failures), matching a transfer or swap to its request, checking a token before buying, checking a recipient before sending, or reading wallet activity."
 category: finance
 service_url: https://solana.pulsegateway.dev
 openapi:
