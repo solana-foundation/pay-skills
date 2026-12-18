@@ -19,7 +19,11 @@ MCP server covers the full catalog at https://radarbg.com/mcp/x402-core.
 ## Spend-aware usage
 
 - Use `POST /x402/ai-chat-completions` for short completions; cap `max_tokens`
-  to the smallest value that answers the task and never retry a 4xx.
+  to the smallest value that answers the task. Do not retry other 4xx errors.
+  The two deliberate retry exceptions are: on HTTP 402, complete the x402
+  payment (or MPP challenge) and retry once with `X-PAYMENT` /
+  `PAYMENT-SIGNATURE` as described in the 402 response; on HTTP 429, wait for
+  the reset advertised in `Retry-After` (or back off) and retry once.
 - Use `POST /x402/website-contact-finder-api` with one exact site URL instead of
   broad domain sweeps, and cache returned addresses per site.
 - Use `POST /x402/domain-intel` once per domain and reuse the returned RDAP,
