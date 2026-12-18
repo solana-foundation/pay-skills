@@ -4428,10 +4428,12 @@
         },
         "x-head": {
           "statuses": [
+            402,
             404,
-            405
+            413,
+            503
           ],
-          "note": "This route answers no HEAD: a HEAD is a 405, and its Allow header names the methods the route answers."
+          "note": "A HEAD is answered with the 402 of a GET that names no symbol, whatever its query: that status and its payment headers, at the price of one covered symbol, and no body. The exact total for a list is in the GET's own 402. It is never verified or settled, with a payment attached or without, so nothing is ever charged for one."
         },
         "requestBody": {
           "required": true,
@@ -4466,6 +4468,968 @@
               }
             }
           }
+        },
+        "x-payment-info": {
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ],
+          "price": {
+            "mode": "dynamic",
+            "currency": "USD",
+            "min": "0.010000",
+            "max": "1.000000"
+          },
+          "networks": [
+            "eip155:8453",
+            "eip155:137",
+            "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+          ]
+        },
+        "security": []
+      },
+      "get": {
+        "operationId": "lookup_batch_get",
+        "summary": "Fetch a portfolio's returns by market regime, with the symbols in the query",
+        "description": "The same call as a GET: /v1/batch?symbols=NVDA,BTC, with the symbols in the query as a comma list. What returns can I expect from this portfolio in markets like today's? Returns the forward returns of up to 100 stock or crypto symbols, one payment: each one's typical return and how often it rose over 1 to 12 months from the current regime. Historical figures, not an expected return, projected return or return forecast. Symbols with no page are listed, not charged. $0.01 per covered symbol in USDC on Base, Polygon or Solana (x402). Settled figures, updated after each US close (tokens daily). The exact total for a request is stated before any payment. Useful when an agent needs a portfolio check, watchlist scan or bulk stock data by market regime.",
+        "tags": [
+          "paid"
+        ],
+        "parameters": [
+          {
+            "name": "symbols",
+            "in": "query",
+            "required": true,
+            "description": "Up to 100 stock or crypto symbols, any case, as a comma list, for example \"NVDA,BTC\". A repeated symbols parameter adds to the list, and symbol is read as symbols.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "examples": [
+                "NVDA,BTC"
+              ]
+            },
+            "example": "NVDA,BTC"
+          },
+          {
+            "$ref": "#/components/parameters/PaymentSignature"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns the forward returns of up to 100 stock or crypto symbols, one payment: each one's typical return and how often it rose over 1 to 12 months from the current regime. Historical figures, not an expected return, projected return or return forecast. Symbols with no page are listed, not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "asOf": {
+                          "type": "string",
+                          "description": "The trading session this response describes (YYYY-MM-DD, US Eastern).",
+                          "format": "date"
+                        },
+                        "status": {
+                          "type": "string",
+                          "description": "\"live\": computed during the session and still provisional. \"settled\": final for its session.",
+                          "enum": [
+                            "live",
+                            "settled"
+                          ]
+                        },
+                        "regime": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "description": "The regime, as a stable key.",
+                              "enum": [
+                                "risk_off",
+                                "mildly_off",
+                                "neutral",
+                                "mildly_on",
+                                "risk_on"
+                              ]
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The regime, as the card prints it.",
+                              "enum": [
+                                "RISK-OFF",
+                                "MILDLY OFF",
+                                "NEUTRAL",
+                                "MILDLY ON",
+                                "RISK-ON"
+                              ]
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "The regime, in sentence case.",
+                              "enum": [
+                                "Risk-Off",
+                                "Mildly Off",
+                                "Neutral",
+                                "Mildly On",
+                                "Risk-On"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "label",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "results": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "object",
+                            "description": "One entry: the symbol asked for.",
+                            "properties": {
+                              "symbol": {
+                                "type": "string",
+                                "description": "The symbol as asked, upper case, a dotted share class with its dash (BRK.B is BRK-B)."
+                              },
+                              "covered": {
+                                "type": "boolean",
+                                "description": "False when Regime Card cannot serve this symbol: it has no price history, or its price series stopped. Never an error."
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "The stock's or token's name."
+                              },
+                              "type": {
+                                "type": "string",
+                                "description": "What it is.",
+                                "enum": [
+                                  "stock",
+                                  "etf",
+                                  "crypto"
+                                ]
+                              },
+                              "asOf": {
+                                "type": "string",
+                                "description": "The session of the symbol's newest price in the figures (YYYY-MM-DD).",
+                                "format": "date"
+                              },
+                              "url": {
+                                "type": "string",
+                                "description": "The symbol's page on regimecard.com, with the same figures. Absent for a stock served on demand.",
+                                "format": "uri"
+                              },
+                              "horizons": {
+                                "type": "array",
+                                "description": "One row per holding period, for the current regime.",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "horizon": {
+                                      "type": "string",
+                                      "description": "The holding period.",
+                                      "enum": [
+                                        "1m",
+                                        "2m",
+                                        "3m",
+                                        "6m",
+                                        "12m"
+                                      ]
+                                    },
+                                    "typicalReturnPct": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ],
+                                      "description": "The typical (median) return over the period when it started in the current regime, in percent."
+                                    },
+                                    "roseSharePct": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ],
+                                      "description": "How often the symbol rose over the period when it started in the current regime, in percent of past periods."
+                                    },
+                                    "history": {
+                                      "type": "string",
+                                      "description": "How much history is behind the row: full, limited, or none (too little to print a figure).",
+                                      "enum": [
+                                        "full",
+                                        "limited",
+                                        "none"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "horizon",
+                                    "typicalReturnPct",
+                                    "roseSharePct",
+                                    "history"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "sensitivity": {
+                                "type": "number",
+                                "description": "For a stock: how much its typical 3-month return moves from one regime to another, as a multiple of the S&P 500's. The figure on the symbol's page. Absent when the page prints none.",
+                                "exclusiveMinimum": 0
+                              },
+                              "peers": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 5,
+                                "description": "For a stock: up to 5 peer symbols from the symbol's page. Symbols only, no figures.",
+                                "items": {
+                                  "type": "string",
+                                  "description": "A peer's symbol."
+                                }
+                              },
+                              "peersNote": {
+                                "type": "string",
+                                "description": "Present with peers: what a peer's figures cost."
+                              },
+                              "page": {
+                                "type": "boolean",
+                                "const": false,
+                                "description": "Present, and false, on a US stock served on demand: it is outside the stocks that have a page on regimecard.com, so it carries no url and no peers."
+                              }
+                            },
+                            "required": [
+                              "symbol",
+                              "covered"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "One entry per symbol served, in the order asked, with the fields a single lookup returns for it."
+                        },
+                        "notCovered": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "A symbol, upper case, a dotted share class with its dash (BRK.B is BRK-B). An entry that is not a symbol is shown with \"?\" for each character a symbol cannot carry, cut to 20 characters."
+                          },
+                          "description": "What Regime Card cannot serve at all: a stock whose price series stopped, or an entry that is not a symbol. Not charged."
+                        },
+                        "unavailable": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "A symbol, upper case, a dotted share class with its dash (BRK.B is BRK-B). An entry that is not a symbol is shown with \"?\" for each character a symbol cannot carry, cut to 20 characters."
+                          },
+                          "description": "Covered symbols whose figures could not be built right now. Not charged."
+                        },
+                        "lookupOnly": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "A symbol, upper case, a dotted share class with its dash (BRK.B is BRK-B). An entry that is not a symbol is shown with \"?\" for each character a symbol cannot carry, cut to 20 characters."
+                          },
+                          "description": "Stocks outside the ones with a page on regimecard.com. The batch does not compute them; the single-symbol lookup serves each one, one symbol per call. Not charged."
+                        },
+                        "charged": {
+                          "type": "object",
+                          "properties": {
+                            "symbols": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100,
+                              "description": "How many symbols were served and charged: the length of results."
+                            },
+                            "perSymbolUsd": {
+                              "type": "string",
+                              "description": "The price per served symbol, in US dollars."
+                            },
+                            "totalUsd": {
+                              "type": "string",
+                              "description": "What this call cost, in US dollars: the amount the 402 stated for it."
+                            }
+                          },
+                          "required": [
+                            "symbols",
+                            "perSymbolUsd",
+                            "totalUsd"
+                          ],
+                          "additionalProperties": false,
+                          "description": "What this call cost. Only the symbols in results are charged."
+                        },
+                        "related": {
+                          "type": "array",
+                          "description": "The other paid routes: for each, its path, the question it answers and its price per call. Each is a separate call.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string",
+                                "description": "The route's path on this origin."
+                              },
+                              "question": {
+                                "type": "string",
+                                "description": "The question the route answers."
+                              },
+                              "priceUsd": {
+                                "type": "string",
+                                "description": "The price in US dollars, paid in USDC."
+                              },
+                              "per": {
+                                "type": "string",
+                                "description": "What the price is for: one call, or each covered symbol of one call.",
+                                "enum": [
+                                  "call",
+                                  "covered symbol"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "question",
+                              "priceUsd",
+                              "per"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "research": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string",
+                              "description": "The study's title."
+                            },
+                            "url": {
+                              "type": "string",
+                              "description": "The study on regimecard.com.",
+                              "format": "uri"
+                            }
+                          },
+                          "required": [
+                            "title",
+                            "url"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A published Regime Card study of the current regime. Present only when one exists for it."
+                        },
+                        "record": {
+                          "type": "object",
+                          "properties": {
+                            "verify": {
+                              "type": "string",
+                              "description": "The page that explains the hash chain and checks every entry in the browser.",
+                              "const": "https://regimecard.com/verify",
+                              "format": "uri"
+                            },
+                            "ledger": {
+                              "type": "string",
+                              "description": "Every entry as JSON, each with the hash of the entry before it.",
+                              "const": "https://regimecard.com/api/ledger",
+                              "format": "uri"
+                            },
+                            "covers": {
+                              "type": "string",
+                              "description": "The reading it covers: the percentile and the regime label of each daily settled reading, and nothing else in this response.",
+                              "const": "the daily settled regime reading"
+                            },
+                            "note": {
+                              "type": "string",
+                              "description": "The same facts in one plain sentence.",
+                              "const": "Each settled regime reading is added to a public, hash-linked record the day it is published; a correction is a new entry, never an edit."
+                            }
+                          },
+                          "required": [
+                            "verify",
+                            "ledger",
+                            "covers",
+                            "note"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The public, hash-linked record of the daily settled regime reading: its percentile and its regime label. It covers nothing else in this response: not the stress gate, stock or token figures, the scorecard, or a live intraday reading. The same on every response."
+                        },
+                        "attribution": {
+                          "type": "string",
+                          "description": "The name to credit. An agent that quotes this reading or passes it on cites it as this, the way a person would. The same on every paid answer and on the free sample.",
+                          "const": "Regime Card (regimecard.com)"
+                        },
+                        "disclaimer": {
+                          "type": "string",
+                          "description": "Always the same sentence.",
+                          "const": "For informational purposes only. Not investment advice."
+                        },
+                        "source": {
+                          "type": "string",
+                          "description": "Where the reading is published.",
+                          "const": "https://regimecard.com"
+                        }
+                      },
+                      "required": [
+                        "asOf",
+                        "status",
+                        "regime",
+                        "results",
+                        "notCovered",
+                        "unavailable",
+                        "lookupOnly",
+                        "charged",
+                        "related",
+                        "record",
+                        "attribution",
+                        "disclaimer",
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "asOf": {
+                          "type": "string",
+                          "description": "The trading session this response describes (YYYY-MM-DD, US Eastern).",
+                          "format": "date"
+                        },
+                        "status": {
+                          "type": "string",
+                          "description": "\"live\": computed during the session and still provisional. \"settled\": final for its session.",
+                          "enum": [
+                            "live",
+                            "settled"
+                          ]
+                        },
+                        "results": {
+                          "type": "array",
+                          "maxItems": 0,
+                          "description": "Empty: no symbol in the request could be served."
+                        },
+                        "notCovered": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "A symbol, upper case, a dotted share class with its dash (BRK.B is BRK-B). An entry that is not a symbol is shown with \"?\" for each character a symbol cannot carry, cut to 20 characters."
+                          },
+                          "description": "What Regime Card cannot serve at all: a stock whose price series stopped, or an entry that is not a symbol. Not charged."
+                        },
+                        "unavailable": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "A symbol, upper case, a dotted share class with its dash (BRK.B is BRK-B). An entry that is not a symbol is shown with \"?\" for each character a symbol cannot carry, cut to 20 characters."
+                          },
+                          "description": "Covered symbols whose figures could not be built right now. Not charged."
+                        },
+                        "lookupOnly": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "description": "A symbol, upper case, a dotted share class with its dash (BRK.B is BRK-B). An entry that is not a symbol is shown with \"?\" for each character a symbol cannot carry, cut to 20 characters."
+                          },
+                          "description": "Stocks outside the ones with a page on regimecard.com. The batch does not compute them; the single-symbol lookup serves each one, one symbol per call. Not charged."
+                        },
+                        "disclaimer": {
+                          "type": "string",
+                          "description": "Always the same sentence.",
+                          "const": "For informational purposes only. Not investment advice."
+                        },
+                        "source": {
+                          "type": "string",
+                          "description": "Where the reading is published.",
+                          "const": "https://regimecard.com"
+                        }
+                      },
+                      "required": [
+                        "asOf",
+                        "status",
+                        "results",
+                        "notCovered",
+                        "unavailable",
+                        "lookupOnly",
+                        "disclaimer",
+                        "source"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The answer for a request in which no symbol can be served, unless every one of them is only unavailable right now (a 503). It is free: no payment is asked for it, and a payment that was attached is never verified or settled. It carries no regime and no charge: each symbol is in the list that says why it was not served."
+                    }
+                  ]
+                },
+                "examples": {
+                  "served": {
+                    "summary": "At least one symbol served: the answer that is sold.",
+                    "value": {
+                      "asOf": "2026-11-12",
+                      "status": "settled",
+                      "regime": {
+                        "key": "mildly_on",
+                        "label": "MILDLY ON",
+                        "name": "Mildly On"
+                      },
+                      "results": [
+                        {
+                          "symbol": "NVDA",
+                          "covered": true,
+                          "name": "NVIDIA",
+                          "type": "stock",
+                          "asOf": "2026-11-12",
+                          "url": "https://regimecard.com/stocks/NVDA",
+                          "horizons": [
+                            {
+                              "horizon": "1m",
+                              "typicalReturnPct": 3.1,
+                              "roseSharePct": 64,
+                              "history": "full"
+                            },
+                            {
+                              "horizon": "3m",
+                              "typicalReturnPct": 9.8,
+                              "roseSharePct": 71,
+                              "history": "full"
+                            }
+                          ],
+                          "sensitivity": 2.4,
+                          "peers": [
+                            "AMD",
+                            "AVGO",
+                            "QCOM",
+                            "MU",
+                            "INTC"
+                          ],
+                          "peersNote": "Each peer is its own lookup at $0.01."
+                        },
+                        {
+                          "symbol": "BTC",
+                          "covered": true,
+                          "name": "Bitcoin",
+                          "type": "crypto",
+                          "asOf": "2026-11-13",
+                          "url": "https://regimecard.com/crypto/BTC",
+                          "horizons": [
+                            {
+                              "horizon": "1m",
+                              "typicalReturnPct": 4.4,
+                              "roseSharePct": 58,
+                              "history": "full"
+                            },
+                            {
+                              "horizon": "3m",
+                              "typicalReturnPct": 12.6,
+                              "roseSharePct": 63,
+                              "history": "full"
+                            }
+                          ]
+                        }
+                      ],
+                      "notCovered": [],
+                      "unavailable": [],
+                      "lookupOnly": [],
+                      "charged": {
+                        "symbols": 2,
+                        "perSymbolUsd": "0.01",
+                        "totalUsd": "0.02"
+                      },
+                      "related": [
+                        {
+                          "path": "/v1/live",
+                          "question": "Is the US market risk-on or risk-off right now?",
+                          "priceUsd": "0.01",
+                          "per": "call"
+                        },
+                        {
+                          "path": "/v1/stress",
+                          "question": "Is market risk calm, elevated or stressed right now?",
+                          "priceUsd": "0.01",
+                          "per": "call"
+                        },
+                        {
+                          "path": "/v1/lookup",
+                          "question": "What return can I expect from this stock or crypto in markets like today's?",
+                          "priceUsd": "0.01",
+                          "per": "call"
+                        },
+                        {
+                          "path": "/v1/crypto",
+                          "question": "Is crypto risk-on or risk-off, and what does bitcoin risk look like in markets like today's?",
+                          "priceUsd": "0.01",
+                          "per": "call"
+                        },
+                        {
+                          "path": "/v1/brief",
+                          "question": "What is the stock market today, in one call?",
+                          "priceUsd": "0.03",
+                          "per": "call"
+                        },
+                        {
+                          "path": "/v1/sectors",
+                          "question": "Which sectors and stocks have done best and worst in markets like today's?",
+                          "priceUsd": "0.05",
+                          "per": "call"
+                        },
+                        {
+                          "path": "/v1/scorecard",
+                          "question": "What has the S&P 500 done after past readings in this regime?",
+                          "priceUsd": "0.01",
+                          "per": "call"
+                        },
+                        {
+                          "path": "/v1/pead",
+                          "question": "Which stocks are drifting after earnings right now?",
+                          "priceUsd": "0.02",
+                          "per": "call"
+                        },
+                        {
+                          "path": "/v1/gate",
+                          "question": "What are US market conditions right now, in one small call?",
+                          "priceUsd": "0.002",
+                          "per": "call"
+                        }
+                      ],
+                      "record": {
+                        "verify": "https://regimecard.com/verify",
+                        "ledger": "https://regimecard.com/api/ledger",
+                        "covers": "the daily settled regime reading",
+                        "note": "Each settled regime reading is added to a public, hash-linked record the day it is published; a correction is a new entry, never an edit."
+                      },
+                      "attribution": "Regime Card (regimecard.com)",
+                      "disclaimer": "For informational purposes only. Not investment advice.",
+                      "source": "https://regimecard.com"
+                    }
+                  },
+                  "noneCovered": {
+                    "summary": "No symbol in the request can be served: answered free, with no payment asked.",
+                    "value": {
+                      "asOf": "2026-11-12",
+                      "status": "settled",
+                      "results": [],
+                      "notCovered": [
+                        "NOT A SYMBOL??"
+                      ],
+                      "unavailable": [],
+                      "lookupOnly": [
+                        "PII"
+                      ],
+                      "disclaimer": "For informational purposes only. Not investment advice.",
+                      "source": "https://regimecard.com"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The query names nothing that could be a stock or crypto symbol, an entry of its list is empty or longer than 40 characters, the list holds more than 100 entries, or the request carries a payment and names none. The limit counts the entries as sent: a symbol sent twice counts twice toward it, and is served and charged once. The payment is never settled, so nothing is charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequest"
+                },
+                "example": {
+                  "error": {
+                    "code": "bad_request",
+                    "message": "A GET names the symbols in the query: /v1/batch?symbols=NVDA,BTC, a comma list of stock or crypto symbols. At most 100 per request. Nothing was charged."
+                  },
+                  "disclaimer": "For informational purposes only. Not investment advice.",
+                  "source": "https://regimecard.com"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required: $0.01 in USDC on Base, Polygon or Solana (x402 version 2, the exact scheme). That is the price of each covered symbol: the payment requirements ask the exact total for the request. The PAYMENT-REQUIRED header carries the payment requirements, one option per network. Sign a payment, send it in PAYMENT-SIGNATURE and retry. A GET without a payment gets this answer when its query names at least one covered symbol, stating the exact total for the symbols it can serve, or when it names nothing at all, at the price of one symbol. Its JSON body carries the price, the quote, the input schema and how a GET names its symbols. A list past the limit or one that is not symbols is answered 400, and a list with no covered symbol 200 with each symbol listed as not covered, both at no charge.",
+            "headers": {
+              "PAYMENT-REQUIRED": {
+                "description": "Base64 JSON: the x402 payment requirements.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentAnswersWithQuote"
+                },
+                "examples": {
+                  "unpaid": {
+                    "summary": "No payment was attached.",
+                    "value": {
+                      "error": {
+                        "code": "payment_required",
+                        "message": "What returns can I expect from this portfolio in markets like today's? This route costs $0.01 per covered symbol in USDC on Base, Polygon or Solana, paid over x402. A request that names no symbol is quoted the price of one. A GET names the stock or crypto symbols in the query, as a comma list: /v1/batch?symbols=NVDA,BTC. The PAYMENT-REQUIRED header carries the payment requirements."
+                      },
+                      "price": "$0.01",
+                      "per": "covered symbol",
+                      "currency": "USDC",
+                      "network": "base",
+                      "networks": [
+                        "base",
+                        "polygon",
+                        "solana"
+                      ],
+                      "docs": "https://regimecard.com/agents",
+                      "disclaimer": "For informational purposes only. Not investment advice.",
+                      "source": "https://regimecard.com",
+                      "method": "GET",
+                      "input": {
+                        "in": "query",
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "symbols": {
+                              "type": "string",
+                              "description": "Up to 100 stock or crypto symbols, any case, as a comma list, for example \"NVDA,BTC\". A repeated symbols parameter adds to the list, and symbol is read as symbols.",
+                              "minLength": 1,
+                              "examples": [
+                                "NVDA,BTC"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "symbols"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Query parameters: symbols, a comma list of stock or crypto symbols."
+                        },
+                        "example": {
+                          "symbols": "NVDA,BTC"
+                        }
+                      },
+                      "errors": [
+                        {
+                          "status": 400,
+                          "code": "bad_request",
+                          "meaning": "The query names nothing that could be a stock or crypto symbol, an entry of its list is empty or longer than 40 characters, the list holds more than 100 entries, or the request carries a payment and names none. The limit counts the entries as sent: a symbol sent twice counts twice toward it, and is served and charged once. The payment is never settled, so nothing is charged."
+                        },
+                        {
+                          "status": 402,
+                          "code": "payment_required",
+                          "meaning": "No payment was attached, or the payment was not accepted, did not settle, or was used before. The body's error.code says which, and an unpaid answer carries the price, the payment requirements and the input schema. Nothing is charged by this request. A payment that settled earlier and whose answer was never sent is not accepted a second time: a new payment from the same wallet for the same request is answered from it and is not charged. A lookup of a symbol outside coverage is answered 200 as not covered instead, with no payment asked, and so is a batch that names no covered symbol."
+                        },
+                        {
+                          "status": 404,
+                          "code": "not_found",
+                          "meaning": "The route is turned off on this server. It then answers like any unknown path and is absent from every discovery document. Nothing is charged."
+                        },
+                        {
+                          "status": 413,
+                          "code": "payload_too_large",
+                          "meaning": "The request body is larger than 8192 bytes. It is refused unread, with or without a payment. Nothing is charged."
+                        },
+                        {
+                          "status": 500,
+                          "code": "unavailable",
+                          "meaning": "The server failed before it could answer. Nothing is charged: nothing was sent to settle."
+                        },
+                        {
+                          "status": 502,
+                          "code": "facilitator_error",
+                          "meaning": "A payment was attached, and the payment facilitator did not give a usable answer about it or an earlier payment for the same request is still being settled. Nothing is returned. Nothing is charged when the facilitator failed while the payment was being checked, and the message says so. Once a payment has been sent to settle, whether it settled is not known to this service at that moment and the message makes no claim: the service looks the payment up on chain, a new payment from the same wallet for the same request is not settled while that check is open, and if the earlier payment settled and its answer was never sent the request is answered from it and the new payment is not charged. If its answer was already sent in reply to the earlier request, a new payment is a new paid call. A new payment is checked like any other, so a wallet that no longer holds the price is refused there, uncharged. The Retry-After header says when asking again can tell more."
+                        },
+                        {
+                          "status": 503,
+                          "code": "unavailable",
+                          "meaning": "The reading is not available right now, or the service could not read its own store of payments. Nothing is charged by the request: a payment settles only after a 200 is built, and none is sent to settle while that store cannot be read or written. The Retry-After header says when to ask again."
+                        }
+                      ]
+                    }
+                  },
+                  "paymentInvalid": {
+                    "summary": "A payment was attached and not accepted.",
+                    "value": {
+                      "error": {
+                        "code": "payment_invalid",
+                        "message": "The payment was not accepted, so nothing was returned and this request charged nothing. The PAYMENT-REQUIRED header carries the payment requirements."
+                      },
+                      "reason": "bad_signature",
+                      "price": "$0.01",
+                      "per": "covered symbol",
+                      "currency": "USDC",
+                      "network": "base",
+                      "networks": [
+                        "base",
+                        "polygon",
+                        "solana"
+                      ],
+                      "docs": "https://regimecard.com/agents",
+                      "quote": {
+                        "symbolsAsked": 2,
+                        "symbolsCharged": 2,
+                        "perSymbolUsd": "0.01",
+                        "totalUsd": "0.02",
+                        "notCovered": [],
+                        "unavailable": [],
+                        "lookupOnly": []
+                      },
+                      "disclaimer": "For informational purposes only. Not investment advice.",
+                      "source": "https://regimecard.com"
+                    }
+                  },
+                  "settlementFailed": {
+                    "summary": "The payment verified and did not settle.",
+                    "value": {
+                      "error": {
+                        "code": "settlement_failed",
+                        "message": "The payment did not settle, so nothing was returned and nothing was charged."
+                      },
+                      "reason": "insufficient_funds",
+                      "price": "$0.01",
+                      "per": "covered symbol",
+                      "currency": "USDC",
+                      "network": "base",
+                      "networks": [
+                        "base",
+                        "polygon",
+                        "solana"
+                      ],
+                      "docs": "https://regimecard.com/agents",
+                      "quote": {
+                        "symbolsAsked": 2,
+                        "symbolsCharged": 2,
+                        "perSymbolUsd": "0.01",
+                        "totalUsd": "0.02",
+                        "notCovered": [],
+                        "unavailable": [],
+                        "lookupOnly": []
+                      },
+                      "disclaimer": "For informational purposes only. Not investment advice.",
+                      "source": "https://regimecard.com"
+                    }
+                  },
+                  "alreadyUsed": {
+                    "summary": "The payment bought an earlier answer.",
+                    "value": {
+                      "error": {
+                        "code": "payment_already_used",
+                        "message": "This payment was already used for an earlier call. Nothing more was charged. A request without it gets a new payment requirement."
+                      },
+                      "disclaimer": "For informational purposes only. Not investment advice.",
+                      "source": "https://regimecard.com"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The route is turned off on this server. It then answers like any unknown path and is absent from every discovery document. Nothing is charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                },
+                "example": {
+                  "error": {
+                    "code": "not_found",
+                    "message": "No such route. Start at https://regimecard.com/agents or GET /v1/sample."
+                  },
+                  "disclaimer": "For informational purposes only. Not investment advice.",
+                  "source": "https://regimecard.com"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than 8192 bytes. It is refused unread, with or without a payment. Nothing is charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayloadTooLarge"
+                },
+                "example": {
+                  "error": {
+                    "code": "payload_too_large",
+                    "message": "The request body is larger than 8192 bytes. Nothing was charged."
+                  },
+                  "disclaimer": "For informational purposes only. Not investment advice.",
+                  "source": "https://regimecard.com"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed before it could answer. Nothing is charged: nothing was sent to settle.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerError"
+                },
+                "example": {
+                  "error": {
+                    "code": "unavailable",
+                    "message": "Something went wrong. Nothing was charged."
+                  },
+                  "disclaimer": "For informational purposes only. Not investment advice.",
+                  "source": "https://regimecard.com"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A payment was attached, and the payment facilitator did not give a usable answer about it or an earlier payment for the same request is still being settled. Nothing is returned. Nothing is charged when the facilitator failed while the payment was being checked, and the message says so. Once a payment has been sent to settle, whether it settled is not known to this service at that moment and the message makes no claim: the service looks the payment up on chain, a new payment from the same wallet for the same request is not settled while that check is open, and if the earlier payment settled and its answer was never sent the request is answered from it and the new payment is not charged. If its answer was already sent in reply to the earlier request, a new payment is a new paid call. A new payment is checked like any other, so a wallet that no longer holds the price is refused there, uncharged. The Retry-After header says when asking again can tell more.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilitatorErrors"
+                },
+                "examples": {
+                  "notChecked": {
+                    "summary": "The facilitator did not answer while the payment was being checked.",
+                    "value": {
+                      "error": {
+                        "code": "facilitator_error",
+                        "message": "The payment facilitator did not give a usable answer, so the payment was not checked. Nothing was returned and nothing was charged."
+                      },
+                      "disclaimer": "For informational purposes only. Not investment advice.",
+                      "source": "https://regimecard.com"
+                    }
+                  },
+                  "outcomeNotKnown": {
+                    "summary": "A settle call was sent and its outcome is not known.",
+                    "value": {
+                      "error": {
+                        "code": "facilitator_error",
+                        "message": "A payment for this request was sent to settle and the outcome is not known yet, so nothing was returned. This answer does not say whether it settled: the service checks that on chain. A new payment from the same wallet for the same request is not settled while that check is open. If the earlier payment settled and its answer was never sent, the request is answered from it and the new payment is not charged. If its answer was already sent in reply to the earlier request, a new payment is a new paid call. The new payment is checked like any other: a wallet that no longer holds the price is refused there, uncharged."
+                      },
+                      "disclaimer": "For informational purposes only. Not investment advice.",
+                      "source": "https://regimecard.com"
+                    }
+                  },
+                  "outcomeNotKnownNoCheck": {
+                    "value": {
+                      "error": {
+                        "code": "facilitator_error",
+                        "message": "The payment was sent to settle and no confirmation came back, so nothing was returned. This answer does not say whether the payment settled."
+                      },
+                      "disclaimer": "For informational purposes only. Not investment advice.",
+                      "source": "https://regimecard.com"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The reading is not available right now, or the service could not read its own store of payments. Nothing is charged by the request: a payment settles only after a 200 is built, and none is sent to settle while that store cannot be read or written. The Retry-After header says when to ask again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unavailable"
+                },
+                "example": {
+                  "error": {
+                    "code": "unavailable",
+                    "message": "The reading is not available right now. Nothing was charged. Try again in a few minutes."
+                  },
+                  "disclaimer": "For informational purposes only. Not investment advice.",
+                  "source": "https://regimecard.com"
+                }
+              }
+            }
+          }
+        },
+        "x-head": {
+          "statuses": [
+            402,
+            404,
+            413,
+            503
+          ],
+          "note": "A HEAD is answered with the 402 of a GET that names no symbol, whatever its query: that status and its payment headers, at the price of one covered symbol, and no body. The exact total for a list is in the GET's own 402. It is never verified or settled, with a payment attached or without, so nothing is ever charged for one."
         },
         "x-payment-info": {
           "protocols": [

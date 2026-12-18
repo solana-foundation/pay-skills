@@ -36,6 +36,7 @@ be answered is not charged: a payment settles only after the answer is built.
 | `POST /v1/lookup` | $0.01 | For one stock or crypto symbol per call (any US stock, plus the covered crypto list), its typical return and how often it rose over 1 to 12 months when the period started in the current regime. A stock also carries its regime sensitivity versus the S&P 500 and, where it has a page on regimecard.com, up to 5 peer symbols. A symbol with no price data is answered free as not covered. |
 | `GET /v1/lookup` | $0.01 | The same lookup with the symbol in the query: `/v1/lookup?symbol=NVDA`. The same answer, price and payment as the POST. |
 | `POST /v1/batch` | $0.01 per covered symbol | A batch lookup: for up to 100 stock or crypto symbols in one request and one payment, each served symbol's lookup result. It serves the stocks with Regime Card pages and the covered crypto list. A symbol it does not serve is listed and not charged; any other US stock is checked one at a time with `/v1/lookup`. |
+| `GET /v1/batch` | $0.01 per covered symbol | The same batch with the symbols in the query: `/v1/batch?symbols=NVDA,BTC`. The same answer, price and payment as the POST. |
 | `GET /v1/crypto` | $0.01 | The current crypto market regime and each covered token's typical return and how often it rose over 1, 2 and 3 months when the period started in this regime, as historical odds. |
 | `GET /v1/brief` | $0.03 | The live reading, the stress gate, and the scorecard row for the regime of the last settled close: what the S&P 500 did in the 5 and 20 trading days after past readings in that regime. |
 | `GET /v1/sectors` | $0.05 ($0.03 for one sector) | Which sectors and stocks have done best and worst in markets like today's? The ten sectors of the regimecard.com stocks page, ranked by the median typical return of their covered stocks over 1, 2 or 3 months from the current settled regime, each with its five highest and five lowest ranked stocks (typical return, how often it rose, how much history). With one sector named, every covered stock in it, ranked. It covers the stocks with Regime Card pages; any other US stock is checked one at a time with `/v1/lookup`. |
@@ -51,8 +52,9 @@ query are a free 400. A share class is written with a dash or a dot: `BRK.B`
 is `BRK-B`. `POST /v1/batch` takes a JSON body with a list, like
 `{"symbols":["NVDA","BTC"]}`. Its limit is 100 entries as sent, each a
 non-empty string of at most 40 characters, and a list outside that is a free
-400. A symbol sent twice is served and charged once. `GET /v1/sectors` takes
-two optional query
+400. A symbol sent twice is served and charged once. `GET /v1/batch` takes the
+same list as a query parameter, `symbols`, separated by commas. `GET
+/v1/sectors` takes two optional query
 parameters: `sector`, one sector's id (for example `technology`), and
 `horizon`, `1m`, `2m` or `3m` (3m without it). `GET /v1/scorecard` takes one:
 `regime`, one of `risk_off`, `mildly_off`, `neutral`, `mildly_on` and
