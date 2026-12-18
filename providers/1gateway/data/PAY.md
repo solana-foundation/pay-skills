@@ -14,7 +14,7 @@ openapi:
 
 Coverage includes Korean company and compliance data, Korean real estate, trade and macro series, onchain and market data, and agent utilities such as document-to-Markdown and translation.
 
-x402 v2 payments are accepted in USDC on Base, Monad, Polygon, Arbitrum or Solana mainnet, at the same price on each; every 402 quote lists all options.
+x402 v2 payments are accepted in USDC on Base, Monad, Polygon, Arbitrum, Injective or Solana mainnet, at the same price on each; every 402 quote lists all options.
 
 List prices start at $0.002 per call (`x-payment-info` in the committed OpenAPI document). The 402 quote on the wire is authoritative if it differs.
 
