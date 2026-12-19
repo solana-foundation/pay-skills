@@ -1,7 +1,7 @@
 ---
 name: rpc
 title: "Holosol"
-description: "Zero-signup 14-chain Solana and EVM JSON-RPC, WebSocket, Yellowstone gRPC, and 10G snapshot gateway with dynamic break-even pricing and auto-chunked 100x+ limits over x402 v2."
+description: "Zero-signup 14-chain Solana and EVM HTTP JSON-RPC gateway with dynamic break-even pricing and auto-chunked 100x+ limits over x402 v2."
 use_case: "Use for Solana mainnet and 13 EVM chain JSON-RPC reads, transaction submission, large auto-chunked getMultipleAccounts or eth_getLogs queries, and pay-per-call x402 RPC without API keys."
 category: compute
 service_url: https://holosol.xyz
@@ -29,5 +29,3 @@ JSON-RPC batches).
   JSON-RPC batch instead of looping single-account requests.
 - Pass `dataSlice` or narrow block ranges on `eth_getLogs` and
   `getProgramAccounts` to keep auto-chunk counts minimal.
-- Reuse session vouchers when making repeated high-frequency calls from the same
-  agent workflow.
