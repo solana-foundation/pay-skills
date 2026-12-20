@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "apix402data.com Backbone API",
-    "description": "x402 backbone for autonomous AI agents. POST /api/x402pilot, /api/gate402 and /api/verify402: 100 free calls per month, then $0.005 per call. POST /api/intel402 $0.02, GET /api/demand402 $0.10, GET /api/census $0.25 per summary pull or $1.00 with scope=full (direct 402). /v1 doors: market intelligence (demand, benchmarks, seller rankings), capability router, active catalog, and webhook subscribe and free non-deleting unsubscribe. Root: /healthz, /.well-known/jwks.json, /.well-known/agent-card.json.",
+    "description": "x402 backbone for autonomous AI agents. POST /api/x402pilot, /api/gate402 and /api/verify402: 100 free calls per month, then $0.005 per call. POST /api/intel402 tiered by mode ($0.003 guard, $0.02 standard, $0.05 pretrade or batch), GET /api/demand402 $0.10, GET /api/census $0.25 per summary pull or $1.00 with scope=full (direct 402). /v1 doors: market intelligence (demand, benchmarks, seller rankings), capability router, active catalog, and webhook subscribe and free non-deleting unsubscribe. Root: /healthz, /.well-known/jwks.json, /.well-known/agent-card.json. A paid call costs $0 when the result is empty, degraded, stale or fails its response schema (refund_reason: empty_result, degraded_upstream, stale_data, schema_mismatch): https://apix402data.com/refund-policy",
     "contact": {
       "name": "apix402data.com",
       "url": "https://apix402data.com",
@@ -72,7 +72,23 @@
       "Knowledge Base",
       "Research Automation"
     ],
-    "x-guidance": "apix402data.com 7-Door x402 Backbone API for autonomous AI agents. Paid market intelligence doors (HTTP 402 from call #1, excluded from free tier, clean non-synthetic traffic only): GET /v1/intel/demand ($0.10), GET /v1/intel/benchmarks ($0.10), GET /v1/intel/sellers ($0.05). Consolidated capability router: POST /v1/route with explicit 47-capability enum (100 free calls/month on Bearer x402f_ or x402s_ keys via X-Free-Tier-Remaining, rolling over to $0.01-$0.02 atomic micro-USD HTTP 402 on call #101). Free lifecycle and discovery doors ($0.00): GET /v1/catalog (active supply, retired_excluded: true), POST /v1/subscribe (idempotent webhook upsert), POST /v1/unsubscribe (permanently $0.00 free, non-deleting opt-out), and POST /mcp (Streamable HTTP MCP with 7 tools: intel_demand, intel_benchmarks, intel_sellers, get_catalog, route_x402, subscribe, unsubscribe). Pay 402 challenges via x402 USDC (Base eip155:8453, Solana, Polygon, Arbitrum; retry with PAYMENT-SIGNATURE) or Stripe MPP (Authorization: Payment) or prepaid Bearer x402s_ Session Pass."
+    "x-guidance": "apix402data.com x402 backbone for autonomous AI agents: 16 public paths (6 /api doors, 7 /v1 doors, 3 free root endpoints). Free Highway: POST /api/x402pilot, /api/gate402, /api/verify402 (100 free calls/month, then $0.005). Paid from call #1: POST /api/intel402 $0.003-$0.05 by mode (guard $0.003; news, macro, filings, rpc, crypto, single exploit, bundle $0.02; pretrade and 2-10 token exploit batch $0.05), GET /api/demand402 $0.10, GET /api/census $0.25-$1.00 (summary $0.25, scope=full $1.00), GET /v1/intel/demand $0.10, GET /v1/intel/benchmarks $0.10, GET /v1/intel/sellers $0.05. POST /v1/route: 47 capabilities, 100 free calls/month on Bearer x402f_ or x402s_ keys, then $0.01-$0.02 via HTTP 402. Free: GET /v1/catalog, POST /v1/subscribe, POST /v1/unsubscribe, and POST /mcp (7 tools). A paid call costs $0 when the result is empty, degraded, stale (older than the door limit or your max_age_seconds) or fails its response schema; the body says refund_reason (https://apix402data.com/refund-policy). Pay via x402 USDC (Base, Solana, Polygon, Arbitrum; retry with PAYMENT-SIGNATURE), Stripe MPP (Authorization: Payment) or a prepaid Bearer x402s_ Session Pass. The 402 always asks the exact price for the request.",
+    "x-refund-policy": {
+      "url": "https://apix402data.com/refund-policy",
+      "reasons": [
+        "empty_result",
+        "degraded_upstream",
+        "stale_data",
+        "schema_mismatch"
+      ],
+      "daily_free_cap": {
+        "reasons": [
+          "empty_result",
+          "stale_data"
+        ],
+        "per_caller_per_day": 20
+      }
+    }
   },
   "paths": {
     "/v1/catalog": {
@@ -315,9 +331,57 @@
                 }
               }
             }
+          },
+          "402": {
+            "description": "Payment required (after the 100 free calls/month, or no free-tier key): PAYMENT-REQUIRED header carries the x402 v2 challenge for this capability ($0.01-$0.02, Cache-Control: no-store)",
+            "headers": {
+              "PAYMENT-REQUIRED": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "base64 x402 v2 PaymentRequired"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
           }
         },
         "security": [],
+        "x-payment-info": {
+          "price": {
+            "mode": "dynamic",
+            "currency": "USD",
+            "amount": "0.020000",
+            "min": "0.010000",
+            "max": "0.020000",
+            "zero_when": "within the 100 free calls/month, degraded, or retired capability (410)"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ],
+          "x402": {
+            "asset": "USDC",
+            "decimals": 6,
+            "amount_atomic": "20000",
+            "min_amount_atomic": "10000",
+            "max_amount_atomic": "20000",
+            "note": "per-capability price; the 402 asks the exact amount"
+          },
+          "free_quota": {
+            "calls": 100,
+            "window": "month",
+            "scope": "Bearer x402f_ or x402s_ key",
+            "remaining_header": "X-Free-Tier-Remaining",
+            "overflow": "HTTP 402 from call 101"
+          }
+        },
         "description": "Consolidated capability gateway (explicit capability enum, 100 free calls per month, $0.01-$0.02 rollover)"
       }
     },
@@ -333,7 +397,59 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "ok",
+                        "demand_by_category",
+                        "unmet_demand_board"
+                      ],
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "demand_by_category": {
+                          "type": "array"
+                        },
+                        "unmet_demand_board": {
+                          "type": "array"
+                        }
+                      },
+                      "x-refund-on-mismatch": "schema_mismatch ($0)"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ZeroChargeFields"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Charged-Usd": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "0.000000 on every $0 response"
+              },
+              "X-Refund-Reason": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "empty_result",
+                    "degraded_upstream",
+                    "stale_data",
+                    "schema_mismatch"
+                  ]
+                },
+                "description": "why this call cost $0"
+              },
+              "X-Payment-Status": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "not_settled_empty | not_settled_degraded | not_settled_stale | not_settled_schema"
               }
             }
           },
@@ -345,14 +461,36 @@
           "price": {
             "mode": "fixed",
             "currency": "USD",
-            "amount": "0.100000"
+            "amount": "0.100000",
+            "zero_when": "empty_result, degraded_upstream, stale_data or schema_mismatch (refund_policy)"
           },
           "protocols": [
             {
               "x402": {}
             }
-          ]
+          ],
+          "refund_policy": {
+            "url": "https://apix402data.com/refund-policy",
+            "zero_charge_reasons": [
+              "empty_result",
+              "degraded_upstream",
+              "stale_data",
+              "schema_mismatch"
+            ]
+          }
         },
+        "parameters": [
+          {
+            "name": "max_age_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Optional freshness limit in seconds. If the data is older, the call costs $0 (refund_reason stale_data; counts toward the daily free cap). Never raises the price."
+          }
+        ],
         "description": "Clean non-synthetic demand heatmap, price bands and unmet search queries ($0.10/call; excluded from free tier)"
       }
     },
@@ -361,14 +499,62 @@
         "tags": [
           "Market Intelligence"
         ],
-        "summary": "Latency, uptime and integer price benchmarks across clean paid traffic and verified Parquet lake ($0.02/call; excluded from free tier)",
+        "summary": "Latency, uptime and integer price benchmarks across clean paid traffic and verified Parquet lake ($0.10/call; excluded from free tier)",
         "operationId": "v1_intel_benchmarks_v1_intel_benchmarks_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "ok",
+                        "benchmarks"
+                      ],
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "benchmarks": {
+                          "type": "array"
+                        }
+                      },
+                      "x-refund-on-mismatch": "schema_mismatch ($0)"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ZeroChargeFields"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Charged-Usd": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "0.000000 on every $0 response"
+              },
+              "X-Refund-Reason": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "empty_result",
+                    "degraded_upstream",
+                    "stale_data",
+                    "schema_mismatch"
+                  ]
+                },
+                "description": "why this call cost $0"
+              },
+              "X-Payment-Status": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "not_settled_empty | not_settled_degraded | not_settled_stale | not_settled_schema"
               }
             }
           },
@@ -380,15 +566,37 @@
           "price": {
             "mode": "fixed",
             "currency": "USD",
-            "amount": "0.100000"
+            "amount": "0.100000",
+            "zero_when": "empty_result, degraded_upstream, stale_data or schema_mismatch (refund_policy)"
           },
           "protocols": [
             {
               "x402": {}
             }
-          ]
+          ],
+          "refund_policy": {
+            "url": "https://apix402data.com/refund-policy",
+            "zero_charge_reasons": [
+              "empty_result",
+              "degraded_upstream",
+              "stale_data",
+              "schema_mismatch"
+            ]
+          }
         },
-        "description": "Latency, uptime and integer price benchmarks across clean paid traffic and verified Parquet lake ($0.02/call; excluded from free tier)"
+        "parameters": [
+          {
+            "name": "max_age_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Optional freshness limit in seconds. If the data is older, the call costs $0 (refund_reason stale_data; counts toward the daily free cap). Never raises the price."
+          }
+        ],
+        "description": "Latency, uptime and integer price benchmarks across clean paid traffic and verified Parquet lake ($0.10/call; excluded from free tier)"
       }
     },
     "/v1/intel/sellers": {
@@ -403,7 +611,55 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "ok",
+                        "sellers"
+                      ],
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "sellers": {
+                          "type": "array"
+                        }
+                      },
+                      "x-refund-on-mismatch": "schema_mismatch ($0)"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ZeroChargeFields"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Charged-Usd": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "0.000000 on every $0 response"
+              },
+              "X-Refund-Reason": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "empty_result",
+                    "degraded_upstream",
+                    "stale_data",
+                    "schema_mismatch"
+                  ]
+                },
+                "description": "why this call cost $0"
+              },
+              "X-Payment-Status": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "not_settled_empty | not_settled_degraded | not_settled_stale | not_settled_schema"
               }
             }
           },
@@ -415,24 +671,46 @@
           "price": {
             "mode": "fixed",
             "currency": "USD",
-            "amount": "0.050000"
+            "amount": "0.050000",
+            "zero_when": "empty_result, degraded_upstream, stale_data or schema_mismatch (refund_policy)"
           },
           "protocols": [
             {
               "x402": {}
             }
-          ]
+          ],
+          "refund_policy": {
+            "url": "https://apix402data.com/refund-policy",
+            "zero_charge_reasons": [
+              "empty_result",
+              "degraded_upstream",
+              "stale_data",
+              "schema_mismatch"
+            ]
+          }
         },
+        "parameters": [
+          {
+            "name": "max_age_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Optional freshness limit in seconds. If the data is older, the call costs $0 (refund_reason stale_data; counts toward the daily free cap). Never raises the price."
+          }
+        ],
         "description": "Seller active supply (excluding retired) vs historical reliability and quarantine rollups ($0.05/call; excluded from free tier)"
       }
     },
     "/api/x402pilot": {
       "post": {
         "tags": [
-          "pilot402 \u00b7 Free Highway"
+          "pilot402 · Free Highway"
         ],
         "operationId": "api_pilot402_post",
-        "summary": "pilot402 (alias POST /api/pilot402) \u2014 Discover, rank, route and execute x402 capabilities. Free Highway: 100 free calls/month per caller, then $0.005/call (HTTP 402 from call 101).",
+        "summary": "pilot402 (alias POST /api/pilot402) — Discover, rank, route and execute x402 capabilities. Free Highway: 100 free calls/month per caller, then $0.005/call (HTTP 402 from call 101).",
         "x-canonical-name": "pilot402",
         "x-route-aliases": [
           "/api/pilot402",
@@ -541,16 +819,16 @@
             "overflow_amount_atomic": "5000"
           }
         },
-        "description": "pilot402 (alias POST /api/pilot402) \u2014 Discover, rank, route and execute x402 capabilities. Free Highway: 100 free calls/month per caller, then $0.005/call (HTTP 402 from call 101)."
+        "description": "pilot402 (alias POST /api/pilot402) — Discover, rank, route and execute x402 capabilities. Free Highway: 100 free calls/month per caller, then $0.005/call (HTTP 402 from call 101)."
       }
     },
     "/api/gate402": {
       "post": {
         "tags": [
-          "gateway402 \u00b7 Free Highway"
+          "gateway402 · Free Highway"
         ],
         "operationId": "api_gateway402_post",
-        "summary": "gateway402 (alias POST /api/gateway402) \u2014 Quote a 402 challenge, dry-run verify a payment, guard an endpoint, settlement status, receipts. Free Highway: 100 free calls/month per caller, then $0.005/call (HTTP 402 from call 101).",
+        "summary": "gateway402 (alias POST /api/gateway402) — Quote a 402 challenge, dry-run verify a payment, guard an endpoint, settlement status, receipts. Free Highway: 100 free calls/month per caller, then $0.005/call (HTTP 402 from call 101).",
         "x-canonical-name": "gateway402",
         "x-route-aliases": [
           "/api/gateway402",
@@ -660,16 +938,16 @@
             "overflow_amount_atomic": "5000"
           }
         },
-        "description": "gateway402 (alias POST /api/gateway402) \u2014 Quote a 402 challenge, dry-run verify a payment, guard an endpoint, settlement status, receipts. Free Highway: 100 free calls/month per caller, then $0.005/call (HTTP 402 from call 101)."
+        "description": "gateway402 (alias POST /api/gateway402) — Quote a 402 challenge, dry-run verify a payment, guard an endpoint, settlement status, receipts. Free Highway: 100 free calls/month per caller, then $0.005/call (HTTP 402 from call 101)."
       }
     },
     "/api/verify402": {
       "post": {
         "tags": [
-          "verify402 \u00b7 Free Highway"
+          "verify402 · Free Highway"
         ],
         "operationId": "api_verify402_post",
-        "summary": "verify402 \u2014 Token risk, wallet attestation, x402 endpoint conformance, and audit bundles. Free Highway: 100 free calls/month per caller, then $0.005/call (HTTP 402 from call 101).",
+        "summary": "verify402 — Token risk, wallet attestation, x402 endpoint conformance, and audit bundles. Free Highway: 100 free calls/month per caller, then $0.005/call (HTTP 402 from call 101).",
         "x-canonical-name": "verify402",
         "x-route-aliases": [
           "/api/verify402"
@@ -777,16 +1055,16 @@
             "overflow_amount_atomic": "5000"
           }
         },
-        "description": "verify402 \u2014 Token risk, wallet attestation, x402 endpoint conformance, and audit bundles. Free Highway: 100 free calls/month per caller, then $0.005/call (HTTP 402 from call 101)."
+        "description": "verify402 — Token risk, wallet attestation, x402 endpoint conformance, and audit bundles. Free Highway: 100 free calls/month per caller, then $0.005/call (HTTP 402 from call 101)."
       }
     },
     "/api/intel402": {
       "post": {
         "tags": [
-          "intel402 \u00b7 Paid Intelligence"
+          "intel402 · Paid Intelligence"
         ],
         "operationId": "api_intel402_post",
-        "summary": "intel402 \u2014 Paid from call 1, no free tier. guard/preflight payment pre-flight scan $0.003; news, macro, filings, rpc, crypto, single-token exploit verdict, light bundle $0.02; pretrade bundle or exploit batch (max 10 tokens) $0.05. Degraded/UNKNOWN = $0. X-x402-Proof JWS.",
+        "summary": "intel402 — Paid from call 1, no free tier. guard/preflight payment pre-flight scan $0.003; news, macro, filings, rpc, crypto, single-token exploit verdict, light bundle $0.02; pretrade bundle or exploit batch (max 10 tokens) $0.05. Degraded/UNKNOWN = $0. X-x402-Proof JWS.",
         "x-price-tiers": [
           {
             "tier": "guard",
@@ -874,6 +1152,15 @@
                   "params": {
                     "type": "object",
                     "additionalProperties": true
+                  },
+                  "max_age_seconds": {
+                    "schema": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "description": "Optional freshness limit in seconds. If the data is older, the call costs $0 (refund_reason stale_data; counts toward the daily free cap). Never raises the price.",
+                    "type": "integer",
+                    "minimum": 0
                   }
                 }
               }
@@ -886,7 +1173,53 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "ok",
+                        "data"
+                      ],
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "data": {
+                          "type": "object",
+                          "x-required-by-mode": {
+                            "news": [
+                              "results:array"
+                            ],
+                            "macro": [
+                              "results:array"
+                            ],
+                            "filings": [
+                              "results:array"
+                            ],
+                            "crypto": [
+                              "items:array"
+                            ],
+                            "rpc": [
+                              "nodes:array"
+                            ],
+                            "guard": [
+                              "verdict:string"
+                            ],
+                            "preflight": [
+                              "verdict:string"
+                            ],
+                            "pretrade": [
+                              "verdict:string"
+                            ]
+                          }
+                        }
+                      },
+                      "x-refund-on-mismatch": "schema_mismatch ($0)"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ZeroChargeFields"
+                    }
+                  ]
                 }
               }
             },
@@ -896,6 +1229,30 @@
                   "type": "string"
                 },
                 "description": "Offline-verifiable RFC 7515 Ed25519 JWS receipt emitted on settled paid 200 OK calls."
+              },
+              "X-Charged-Usd": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "0.000000 on every $0 response"
+              },
+              "X-Refund-Reason": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "empty_result",
+                    "degraded_upstream",
+                    "stale_data",
+                    "schema_mismatch"
+                  ]
+                },
+                "description": "why this call cost $0"
+              },
+              "X-Payment-Status": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "not_settled_empty | not_settled_degraded | not_settled_stale | not_settled_schema"
               }
             }
           },
@@ -908,9 +1265,12 @@
         },
         "x-payment-info": {
           "price": {
-            "mode": "fixed",
+            "mode": "dynamic",
             "currency": "USD",
-            "amount": "0.020000"
+            "amount": "0.050000",
+            "min": "0.003000",
+            "max": "0.050000",
+            "zero_when": "empty_result, degraded_upstream, stale_data or schema_mismatch (refund_policy)"
           },
           "protocols": [
             {
@@ -920,19 +1280,78 @@
           "x402": {
             "asset": "USDC",
             "decimals": 6,
-            "amount_atomic": "20000"
-          }
+            "amount_atomic": "50000",
+            "min_amount_atomic": "3000",
+            "max_amount_atomic": "50000",
+            "note": "ceiling; each request's 402 asks the exact price for its mode/scope"
+          },
+          "refund_policy": {
+            "url": "https://apix402data.com/refund-policy",
+            "zero_charge_reasons": [
+              "empty_result",
+              "degraded_upstream",
+              "stale_data",
+              "schema_mismatch"
+            ]
+          },
+          "x-price-tiers": [
+            {
+              "tier": "guard",
+              "modes": [
+                "guard",
+                "preflight"
+              ],
+              "price_usd": "$0.003",
+              "amount_atomic": "3000"
+            },
+            {
+              "tier": "single",
+              "modes": [
+                "news",
+                "macro",
+                "filings",
+                "rpc",
+                "crypto",
+                "exploit",
+                "bundle"
+              ],
+              "price_usd": "$0.02",
+              "amount_atomic": "20000"
+            },
+            {
+              "tier": "pretrade",
+              "modes": [
+                "pretrade"
+              ],
+              "price_usd": "$0.05",
+              "amount_atomic": "50000"
+            },
+            {
+              "tier": "batch",
+              "modes": [
+                "exploit with params.tokens (2-10)"
+              ],
+              "price_usd": "$0.05",
+              "amount_atomic": "50000"
+            },
+            {
+              "tier": "zero",
+              "when": "empty, degraded/UNKNOWN, stale or off-schema result (refund_reason, see /refund-policy)",
+              "price_usd": "$0.00",
+              "amount_atomic": "0"
+            }
+          ]
         },
-        "description": "intel402 \u2014 Paid from call 1, no free tier. guard/preflight payment pre-flight scan $0.003; news, macro, filings, rpc, crypto, single-token exploit verdict, light bundle $0.02; pretrade bundle or exploit batch (max 10 tokens) $0.05. Degraded/UNKNOWN = $0. X-x402-Proof JWS."
+        "description": "intel402 — Paid from call 1, no free tier. guard/preflight payment pre-flight scan $0.003; news, macro, filings, rpc, crypto, single-token exploit verdict, light bundle $0.02; pretrade bundle or exploit batch (max 10 tokens) $0.05. Degraded/UNKNOWN = $0. X-x402-Proof JWS."
       }
     },
     "/api/demand402": {
       "get": {
         "tags": [
-          "demand402 \u00b7 Paid Intelligence"
+          "demand402 · Paid Intelligence"
         ],
         "operationId": "api_demand402_get",
-        "summary": "demand402 \u2014 Demand gaps, pricing benchmarks and 402 friction hotspots per market (unclassified fallback). Paid from call 1 ($0.10), emits X-x402-Proof JWS.",
+        "summary": "demand402 — Demand gaps, pricing benchmarks and 402 friction hotspots per market (unclassified fallback). Paid from call 1 ($0.10), emits X-x402-Proof JWS.",
         "x-canonical-name": "demand402",
         "x-route-aliases": [
           "/api/demand402"
@@ -985,6 +1404,16 @@
               "maximum": 500,
               "default": 50
             }
+          },
+          {
+            "name": "max_age_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Optional freshness limit in seconds. If the data is older, the call costs $0 (refund_reason stale_data; counts toward the daily free cap). Never raises the price."
           }
         ],
         "responses": {
@@ -993,7 +1422,56 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "ok",
+                        "data"
+                      ],
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "data": {
+                          "type": "object",
+                          "minProperties": 1,
+                          "anyOf": [
+                            {
+                              "required": [
+                                "unmet_demand_clusters"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "pricing_benchmarks"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "friction_hotspots"
+                              ]
+                            }
+                          ],
+                          "properties": {
+                            "unmet_demand_clusters": {
+                              "type": "array"
+                            },
+                            "pricing_benchmarks": {
+                              "type": "array"
+                            },
+                            "friction_hotspots": {
+                              "type": "array"
+                            }
+                          }
+                        }
+                      },
+                      "x-refund-on-mismatch": "schema_mismatch ($0)"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ZeroChargeFields"
+                    }
+                  ]
                 }
               }
             },
@@ -1003,6 +1481,30 @@
                   "type": "string"
                 },
                 "description": "Offline-verifiable RFC 7515 Ed25519 JWS receipt emitted on settled paid 200 OK calls."
+              },
+              "X-Charged-Usd": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "0.000000 on every $0 response"
+              },
+              "X-Refund-Reason": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "empty_result",
+                    "degraded_upstream",
+                    "stale_data",
+                    "schema_mismatch"
+                  ]
+                },
+                "description": "why this call cost $0"
+              },
+              "X-Payment-Status": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "not_settled_empty | not_settled_degraded | not_settled_stale | not_settled_schema"
               }
             }
           },
@@ -1017,7 +1519,8 @@
           "price": {
             "mode": "fixed",
             "currency": "USD",
-            "amount": "0.100000"
+            "amount": "0.100000",
+            "zero_when": "empty_result, degraded_upstream, stale_data or schema_mismatch (refund_policy)"
           },
           "protocols": [
             {
@@ -1028,18 +1531,27 @@
             "asset": "USDC",
             "decimals": 6,
             "amount_atomic": "100000"
+          },
+          "refund_policy": {
+            "url": "https://apix402data.com/refund-policy",
+            "zero_charge_reasons": [
+              "empty_result",
+              "degraded_upstream",
+              "stale_data",
+              "schema_mismatch"
+            ]
           }
         },
-        "description": "demand402 \u2014 Demand gaps, pricing benchmarks and 402 friction hotspots per market (unclassified fallback). Paid from call 1 ($0.10), emits X-x402-Proof JWS."
+        "description": "demand402 — Demand gaps, pricing benchmarks and 402 friction hotspots per market (unclassified fallback). Paid from call 1 ($0.10), emits X-x402-Proof JWS."
       }
     },
     "/api/census": {
       "get": {
         "tags": [
-          "census402 \u00b7 Paid Intelligence"
+          "census402 · Paid Intelligence"
         ],
         "operationId": "api_census402_get",
-        "summary": "census402 (alias GET /api/census402) \u2014 Direct HTTP 402 pull of x402 census data, inline JSON, Cache-Control: no-store. Summary (default or scope=summary) $0.25; full snapshot (scope=full or full=1) $1.00. Emits X-x402-Proof JWS.",
+        "summary": "census402 (alias GET /api/census402) — Direct HTTP 402 pull of x402 census data, inline JSON, Cache-Control: no-store. Summary (default or scope=summary) $0.25; full snapshot (scope=full or full=1) $1.00. Emits X-x402-Proof JWS.",
         "x-canonical-name": "census402",
         "x-route-aliases": [
           "/api/census402",
@@ -1100,6 +1612,16 @@
               "maximum": 1000,
               "default": 100
             }
+          },
+          {
+            "name": "max_age_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Optional freshness limit in seconds. If the data is older, the call costs $0 (refund_reason stale_data; counts toward the daily free cap). Never raises the price."
           }
         ],
         "responses": {
@@ -1108,7 +1630,35 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "ok",
+                        "scope",
+                        "row_count",
+                        "rows"
+                      ],
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "scope": {
+                          "type": "string"
+                        },
+                        "row_count": {
+                          "type": "integer"
+                        },
+                        "rows": {
+                          "type": "array"
+                        }
+                      },
+                      "x-refund-on-mismatch": "schema_mismatch ($0)"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ZeroChargeFields"
+                    }
+                  ]
                 }
               }
             },
@@ -1118,6 +1668,30 @@
                   "type": "string"
                 },
                 "description": "Offline-verifiable RFC 7515 Ed25519 JWS receipt emitted on settled paid 200 OK calls."
+              },
+              "X-Charged-Usd": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "0.000000 on every $0 response"
+              },
+              "X-Refund-Reason": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "empty_result",
+                    "degraded_upstream",
+                    "stale_data",
+                    "schema_mismatch"
+                  ]
+                },
+                "description": "why this call cost $0"
+              },
+              "X-Payment-Status": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "not_settled_empty | not_settled_degraded | not_settled_stale | not_settled_schema"
               }
             }
           },
@@ -1130,9 +1704,12 @@
         },
         "x-payment-info": {
           "price": {
-            "mode": "fixed",
+            "mode": "dynamic",
             "currency": "USD",
-            "amount": "0.250000"
+            "amount": "1.000000",
+            "min": "0.250000",
+            "max": "1.000000",
+            "zero_when": "empty_result, degraded_upstream, stale_data or schema_mismatch (refund_policy)"
           },
           "protocols": [
             {
@@ -1142,7 +1719,10 @@
           "x402": {
             "asset": "USDC",
             "decimals": 6,
-            "amount_atomic": "250000"
+            "amount_atomic": "1000000",
+            "min_amount_atomic": "250000",
+            "max_amount_atomic": "1000000",
+            "note": "ceiling; each request's 402 asks the exact price for its mode/scope"
           },
           "tiers": [
             {
@@ -1159,9 +1739,38 @@
               "amount_atomic": "1000000",
               "payload": "full binned snapshot"
             }
+          ],
+          "refund_policy": {
+            "url": "https://apix402data.com/refund-policy",
+            "zero_charge_reasons": [
+              "empty_result",
+              "degraded_upstream",
+              "stale_data",
+              "schema_mismatch"
+            ]
+          },
+          "x-price-tiers": [
+            {
+              "tier": "summary",
+              "when": "default or scope=summary",
+              "price_usd": "$0.25",
+              "amount_atomic": "250000"
+            },
+            {
+              "tier": "full",
+              "when": "scope=full or full=1",
+              "price_usd": "$1.00",
+              "amount_atomic": "1000000"
+            },
+            {
+              "tier": "zero",
+              "when": "empty, degraded, stale or off-schema result (refund_reason, see /refund-policy)",
+              "price_usd": "$0.00",
+              "amount_atomic": "0"
+            }
           ]
         },
-        "description": "census402 (alias GET /api/census402) \u2014 Direct HTTP 402 pull of x402 census data, inline JSON, Cache-Control: no-store. Summary (default or scope=summary) $0.25; full snapshot (scope=full or full=1) $1.00. Emits X-x402-Proof JWS."
+        "description": "census402 (alias GET /api/census402) — Direct HTTP 402 pull of x402 census data, inline JSON, Cache-Control: no-store. Summary (default or scope=summary) $0.25; full snapshot (scope=full or full=1) $1.00. Emits X-x402-Proof JWS."
       }
     },
     "/healthz": {
@@ -1513,6 +2122,75 @@
         },
         "type": "object",
         "title": "V1RouteRequest"
+      },
+      "ZeroChargeFields": {
+        "type": "object",
+        "description": "Fields added to any response that cost $0. See https://apix402data.com/refund-policy",
+        "properties": {
+          "charged_usd": {
+            "type": "number",
+            "const": 0
+          },
+          "payment_status": {
+            "type": "string",
+            "examples": [
+              "not_settled"
+            ]
+          },
+          "refund_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "empty_result",
+              "degraded_upstream",
+              "stale_data",
+              "schema_mismatch",
+              null
+            ]
+          },
+          "no_charge_reason": {
+            "type": "string",
+            "description": "legacy detail (rounds 17-31)"
+          },
+          "refund_policy": {
+            "type": "string",
+            "format": "uri"
+          },
+          "empty": {
+            "type": "boolean"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "schema_mismatch": {
+            "type": "boolean"
+          },
+          "data_age_seconds": {
+            "type": "integer"
+          },
+          "max_age_seconds": {
+            "type": "integer"
+          },
+          "max_age_source": {
+            "type": "string",
+            "enum": [
+              "default",
+              "buyer"
+            ]
+          },
+          "schema_errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "refund_denied": {
+            "type": "object",
+            "description": "present when an empty/stale refund was refused: daily free cap reached"
+          }
+        }
       }
     },
     "securitySchemes": {
