@@ -9,9 +9,11 @@ openapi:
   path: openapi.json
 ---
 
-Regime Card tells an agent whether the US market is risk-on or risk-off right
-now: one reading from 0 (most risk-off) to 100 (most risk-on), returned as
-`percentile`, and one of five market regimes, from Risk-Off to Risk-On.
+Regime Card is the market check an agent makes before every trade or position
+change: is the US market risk-on or risk-off, and is market stress elevated, in
+one small call, `GET /v1/gate`. A reading is one number from 0 (most risk-off)
+to 100 (most risk-on), returned as `percentile`, and one of five market
+regimes, from Risk-Off to Risk-On.
 
 Every route returns JSON. Every response says which trading session it
 describes (`asOf`) and whether it is `live` or `settled`. No account and no API
@@ -30,6 +32,7 @@ be answered is not charged: a payment settles only after the answer is built.
 
 | Route | Price | Returns |
 |---|---|---|
+| `GET /v1/gate` | $0.002 | Before every trade or position change: is the US market risk-on or risk-off, and is market stress elevated? The current Regime Card regime (Risk-On to Risk-Off) and the stress gate's overall state (Calm, Elevated or Stressed) with how many of its three components are confirmed (N of 3). Conditions only: no percentile, no per-component detail, no history. |
 | `GET /v1/sample` | Free | The newest settled reading: the percentile, the regime, the eight cross-asset category labels, and the paid routes with their prices. |
 | `GET /v1/live` | $0.01 | The live reading (percentile and regime) beside the last settled close. |
 | `GET /v1/stress` | $0.01 | Is market risk calm, elevated or stressed right now? The stress gate: the overall state (Calm, Elevated or Stressed), how many of its three components are confirmed (N of 3), and the state of each component (Credit, Volatility, Rates: Clear or Confirmed). The levels behind the states stay private. |
@@ -42,7 +45,6 @@ be answered is not charged: a payment settles only after the answer is built.
 | `GET /v1/sectors` | $0.05 ($0.03 for one sector) | Which sectors and stocks have done best and worst in markets like today's? The ten sectors of the regimecard.com stocks page, ranked by the median typical return of their covered stocks over 1, 2 or 3 months from the current settled regime, each with its five highest and five lowest ranked stocks (typical return, how often it rose, how much history). With one sector named, every covered stock in it, ranked. It covers the stocks with Regime Card pages; any other US stock is checked one at a time with `/v1/lookup`. |
 | `GET /v1/scorecard` | $0.01 | What has the S&P 500 done after past readings in this regime? The scorecard row regimecard.com publishes on its history page for the regime of the last settled close: the S&P 500's typical return, how often it rose and a bad outcome as a downside measure, over the 5 and 20 trading days after past readings in that regime. Any of the five regimes can be asked for by key. |
 | `GET /v1/pead` | $0.02 | Which stocks are drifting after earnings right now? The post-earnings drift (PEAD) tracker: large US stocks that reported earnings in about the last two weeks, in the tracker's own order, each with its report date, its earnings surprise, its first-session reaction and its price drift since the report. |
-| `GET /v1/gate` | $0.002 | What are US market conditions right now, in one small call? The current Regime Card regime (Risk-On to Risk-Off) and the stress gate's overall state (Calm, Elevated or Stressed) with how many of its three components are confirmed (N of 3). Conditions only: no percentile, no per-component detail, no history. |
 
 `POST /v1/lookup` takes a JSON body with one symbol, like `{"symbol":"NVDA"}`.
 One symbol per call: more than one is a free 400, and a symbol with no price
