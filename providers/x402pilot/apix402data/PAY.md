@@ -10,7 +10,7 @@ openapi:
   path: openapi.json
 ---
 
-**apix402data (`https://apix402data.com`, `v6.1.3`)** is a multi-rail HTTP 402 v2 and Streamable HTTP MCP (`https://apix402data.com/mcp`) backbone settling natively in **Solana mainnet USDC** (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`), Base (`eip155:8453`), Polygon, Arbitrum, and Stripe MPP. It exposes **9 public paid HTTP 402 resources** inside the **6 locked `*402` doors** and `/v1/intel/*`, **47 routed capabilities** via `POST /v1/route`, **7 MCP tools**, and offline-verifiable **`X-x402-Proof`** Ed25519 (`kid: x402pilot-ed25519-v1`) RFC 7515 JWS receipts binding CAIP-2 `chain` + token `asset` inside `proof_of_payment` with **90-day ZSTD Parquet digest retention**.
+**apix402data (`https://apix402data.com`, `v6.1.3`)** is a multi-rail HTTP 402 v2 and Streamable HTTP MCP (`https://apix402data.com/mcp`) backbone settling natively in **Solana mainnet USDC** (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`), Base (`eip155:8453`), Polygon, Arbitrum, and Stripe MPP. It exposes **9 public paid HTTP 402 resources** inside the **6 locked `*402` doors** and `/v1/intel/*`, **47 routed capabilities** via `POST /v1/route`, **7 MCP tools**, and offline-verifiable **`X-x402-Proof`** Ed25519 (`kid: x402pilot-ed25519-v1`) RFC 7515 JWS receipts binding CAIP-2 `chain` + token `asset` inside `proof_of_payment` with **full signed receipts retained for 90 days**.
 
 ## Core Endpoints & Pricing
 
