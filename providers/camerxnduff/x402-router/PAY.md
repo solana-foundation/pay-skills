@@ -29,8 +29,9 @@ Paid endpoints (x402 USDC on Base and Solana mainnet):
 - `GET /check/paid?url=<endpoint>` ($0.002 USDC): live-checks one x402 endpoint
   right now and reports whether it is up and what it really costs.
 
-Free trial: send the header `X-402-Trial: <your wallet>` on a paid endpoint for
-3 free trial calls per day.
+Free trial: send the header `X-402-Trial: <your wallet>` on `/route/paid` for
+up to 3 free calls per wallet and per IP per UTC day, subject to a shared
+pool of 100 calls per day.
 
 Hosted MCP server (Streamable HTTP, no auth): `POST https://router-production-ab89.up.railway.app/mcp`.
 Graded A (100/100) by Glimind.
