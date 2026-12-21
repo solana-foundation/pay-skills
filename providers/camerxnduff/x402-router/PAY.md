@@ -4,7 +4,7 @@ title: "X402 Router"
 description: "Live x402 directory and router: 79,700+ live-verified x402 endpoints across 7,200+ hosts, with reliability scores, free search and preflight, and paid best-match routing for $0.01 USDC on Base and Solana."
 use_case: "Use when an agent needs to find a live, working x402 API for a task, compare x402 endpoints by price, chain and reliability, check an endpoint before paying, or route to the best match with backups."
 category: search
-service_url: https://router-production-ab89.up.railway.app
+service_url: https://x402route.com
 openapi:
   path: openapi.json
 ---
@@ -33,7 +33,7 @@ Free trial: send the header `X-402-Trial: <your wallet>` on `/route/paid` for
 up to 3 free calls per wallet and per IP per UTC day, subject to a shared
 pool of 100 calls per day.
 
-Hosted MCP server (Streamable HTTP, no auth): `POST https://router-production-ab89.up.railway.app/mcp`.
+Hosted MCP server (Streamable HTTP, no auth): `POST https://x402route.com/mcp`.
 Graded A (100/100) by Glimind.
 
 ## Spend-aware usage
