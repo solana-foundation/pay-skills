@@ -5,7 +5,7 @@ description: "Solana wallet forensics, token scans, and market data for agents. 
 use_case: "Use for Solana wallet PnL and wallet profiling, token screening and risk triage, holder concentration, bundler overlap, multi-wallet mint overlap, trade feeds, OHLCV candles, and transaction summaries."
 category: finance
 service_url: https://lfgbot.humbledigital.net
-version: v1.5.4
+version: v1.5.5
 openapi:
   path: openapi.json
 ---
