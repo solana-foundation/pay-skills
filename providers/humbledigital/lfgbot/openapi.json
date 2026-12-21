@@ -1,0 +1,3958 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "LFGBot",
+    "version": "1.5.5",
+    "description": "LFGBot: Solana wallet forensics, token evaluation, wallet intelligence, and market data served via x402 pay-per-call. 19 tools: wallet_pnl is free and the other 18 cost $0.003 to $0.05 per call: token metadata, pricing, chart data, trending, trades, holders, stats, wallet overview, scan composites, triage scoring, bundler detection, eval snapshots (RSI/VWAP/MACD/EMA/regime/risk), wallet dossiers (winRate/frequency/composite tier), confluence scans, and forensic autopsies. Pay per call via USDC on Solana mainnet. No accounts, no API keys. Pay per call in USDC.",
+    "contact": {
+      "name": "LFGBot support",
+      "email": "humbledigital+lfgbot@mail.grokbot.com"
+    },
+    "x-guidance": "OpenAPI lists REST x402 discovery routes at POST /api/tools/{toolName}. Use POST /api/tools/wallet_pnl for free discovery and POST /api/tools/* for paid data and intelligence tools. MCP-native clients can connect to POST /mcp using the MCP Streamable HTTP transport, then call initialize, tools/list, and tools/call. Paid tools return x402 payment requirements when called without payment metadata; after paying, retry the same call with x402 payment metadata."
+  },
+  "x-discovery": {
+    "ownershipProofs": [
+      "4srpjHcu18r4PKPXsWGAJp2oqniaqhquNXfCa8i64EgVBUragfiwkTLQZvj3ymnTHyYJDrB1Pfv1xJZgdsUXZsk3"
+    ]
+  },
+  "tags": [
+    {
+      "name": "Discovery (Free)",
+      "description": "Free discovery tier: rate-limited, no payment required. Agents can verify data quality before paying for paid tools."
+    },
+    {
+      "name": "Data",
+      "description": "Token data tools: metadata, price, chart, trades, holders, stats, wallet info, transaction lookup, bundler detection. $0.003 to $0.01 per call via x402 USDC on Solana mainnet."
+    },
+    {
+      "name": "Intelligence",
+      "description": "Intelligence tools, $0.02 to $0.05 per call: eval snapshots (RSI/VWAP/MACD/EMA/regime/risk), wallet dossiers (winRate/frequency/composite tier), confluence scans (multi-wallet overlap), forensic autopsies, token scans, triage scoring. Pay per call via x402 USDC on Solana mainnet."
+    }
+  ],
+  "paths": {
+    "/api/tools/wallet_pnl": {
+      "post": {
+        "security": [],
+        "tags": [
+          "Discovery (Free)"
+        ],
+        "operationId": "call_wallet_pnl",
+        "summary": "Get realized PnL history for a Solana wallet",
+        "description": "Realized profit and loss (PnL) history for a Solana wallet across all tracked tokens. Returns realized PnL in USD and SOL, win/loss counts, total volume traded, trade count, and buy/sell breakdown. Free discovery tier: agents can verify data quality before paying for premium tools.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "wallet": {
+                    "type": "string",
+                    "description": "Solana wallet address (base58)"
+                  }
+                },
+                "required": [
+                  "wallet"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Free discovery tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized WalletPnlPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/WalletPnlPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Wallet PnL summary for ERTxeMLo...BcWk: Realized +$1,240.50 (62.5% win rate)"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"wallet\":\"ERTxeMLoJfJnBmpStLVyqMfzG2gsHbqdrPKtf4ekBcWk\",\"pnlMode\":\"fifo\",\"summary\":{\"pnl\":{\"realized\":1240.5,\"unrealized\":185.2,\"total\":1425.7},\"invested\":4800,\"proceeds\":6040.5,\"roi\":25.84},\"analysis\":{\"winRate\":0.625,\"avgPnlPerAsset\":77.53},\"stats\":{\"total\":16,\"holding\":2,\"sold\":14,\"profitable\":10,\"losing\":6}}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/token_info": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Data"
+        ],
+        "operationId": "call_token_info",
+        "summary": "Get Solana token metadata, price, and market cap",
+        "description": "Solana token metadata, price, and market cap by mint address. Returns symbol, name, decimals, supply, price USD, market cap, fully diluted valuation (FDV), liquidity, holder count, creation time, and social/website links. Free discovery tier available for wallet_pnl.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mint": {
+                    "type": "string",
+                    "description": "Solana mint address (base58)"
+                  }
+                },
+                "required": [
+                  "mint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized TokenInfoPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/TokenInfoPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "BONK | Price: $0.000024 | MCap: $1.8B | Liquidity: $12.4M"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"token\":{\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"name\":\"Bonk\",\"symbol\":\"BONK\",\"decimals\":5},\"pools\":[{\"poolId\":\"5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9\",\"market\":\"raydium\"}],\"risk\":{\"top10\":14.2,\"rugged\":false,\"score\":1},\"buys\":4120,\"sells\":3890,\"txns\":8010,\"holders\":850000}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/token_price": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Data"
+        ],
+        "operationId": "call_token_price",
+        "summary": "Get current Solana token price and 24h change",
+        "description": "Current price and 24h price change for a Solana token by mint address. Returns price USD, 24h change percent, 24h high/low, price change in USD, volume 24h, and last trade timestamp.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mint": {
+                    "type": "string",
+                    "description": "Solana mint address (base58)"
+                  }
+                },
+                "required": [
+                  "mint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized TokenPricePayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/TokenPricePayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Price: $0.000024 | 24h: +4.12% | Liquidity: $12.4M"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"price\":0.000024,\"priceQuote\":1.4e-7,\"liquidity\":12400000,\"marketCap\":1800000000,\"lastUpdated\":1766300000000,\"priceChanges\":{\"24h\":{\"priceChangePercentage\":4.12}}}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/token_overview": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Data"
+        ],
+        "operationId": "call_token_overview",
+        "summary": "Get a combined market snapshot for a Solana token",
+        "description": "Full market overview for a Solana token: price, liquidity, volume, market cap, holder metrics, and social presence in a single call. Combines token info fields into one snapshot.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mint": {
+                    "type": "string",
+                    "description": "Solana mint address (base58)"
+                  }
+                },
+                "required": [
+                  "mint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized TokenOverviewPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/TokenOverviewPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "BONK Overview | Price: $0.000024 | MCap: $1.8B | Holders: 850,000"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"token\":{\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"name\":\"Bonk\",\"symbol\":\"BONK\",\"decimals\":5},\"pools\":[{\"poolId\":\"5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9\",\"market\":\"raydium\"}],\"risk\":{\"top10\":14.2,\"rugged\":false,\"score\":1},\"buys\":4120,\"sells\":3890,\"txns\":8010,\"holders\":850000}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/token_trending": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Data"
+        ],
+        "operationId": "call_token_trending",
+        "summary": "List trending Solana tokens for a chosen timeframe",
+        "description": "Currently trending Solana tokens ranked by volume, price change, and social activity across configurable timeframes (5m to 24h). Returns list of trending mints with price, volume, and market cap for each.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "timeframe": {
+                    "type": "string",
+                    "description": "Timeframe for trending (5m, 15m, 1h, 6h, 24h). Default: 24h",
+                    "enum": [
+                      "5m",
+                      "15m",
+                      "30m",
+                      "1h",
+                      "2h",
+                      "3h",
+                      "4h",
+                      "5h",
+                      "6h",
+                      "12h",
+                      "24h"
+                    ]
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized TokenTrendingPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/TokenTrendingPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Trending Solana tokens (24h): #1 BONK ($0.000024)"
+                    },
+                    {
+                      "type": "text",
+                      "text": "[{\"token\":{\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"name\":\"Bonk\",\"symbol\":\"BONK\",\"decimals\":5},\"buys\":4120,\"sells\":3890,\"txns\":8010,\"holders\":850000}]"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/token_scan": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.02"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Intelligence"
+        ],
+        "operationId": "call_token_scan",
+        "summary": "Get token info, price, chart, holders, and trades in one scan",
+        "description": "5-call composite token scan: aggregates token info, price, 15m chart candles, top holders, and recent trades into a single report. Best entry point for evaluating a new mint. For bundler overlap, call token_bundlers.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mint": {
+                    "type": "string",
+                    "description": "Solana mint address (base58)"
+                  }
+                },
+                "required": [
+                  "mint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized TokenScanPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/TokenScanPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Token Scan: BONK | Price: $0.000024 | Holders: 850,000"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"info\":{\"token\":{\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"symbol\":\"BONK\"}},\"price\":{\"price\":0.000024,\"liquidity\":12400000,\"marketCap\":1800000000},\"chart\":{\"oclhv\":[]},\"holders\":[],\"trades\":{\"trades\":[]}}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/token_triage": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.02"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Intelligence"
+        ],
+        "operationId": "call_token_triage",
+        "summary": "Get a risk tier, score, and flags for a Solana token",
+        "description": "Rapid risk assessment for a Solana token: triage tier (STRONG/MODERATE/NEUTRAL/WEAK/AVOID), score, and risk flags. Evaluates market cap, volume, holder concentration, price trends, and chart quality.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mint": {
+                    "type": "string",
+                    "description": "Solana mint address (base58)"
+                  }
+                },
+                "required": [
+                  "mint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized TokenTriagePayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/TokenTriagePayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Token Triage: MODERATE (score: 2) | Signals: mcap>1M, vol>100K"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"info\":{\"token\":{\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"symbol\":\"BONK\"}},\"price\":{\"price\":0.000024,\"liquidity\":12400000,\"marketCap\":1800000000},\"chart\":{\"oclhv\":[]},\"stats\":{},\"triage\":{\"tier\":\"MODERATE\",\"score\":2,\"signals\":[\"mcap>1M\",\"vol>100K\"]}}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/token_chart": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Data"
+        ],
+        "operationId": "call_token_chart",
+        "summary": "Get OHLCV price candles for a Solana token",
+        "description": "OHLCV chart candles for a Solana token. Returns open, high, low, close, volume, and timestamp arrays for 1m, 5m, 15m, or 1h intervals. Useful for trend analysis, support/resistance detection, and indicator computation.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mint": {
+                    "type": "string",
+                    "description": "Solana mint address (base58)"
+                  },
+                  "interval": {
+                    "type": "string",
+                    "description": "Chart interval (1m, 5m, 15m, 1h). Default: 15m",
+                    "enum": [
+                      "1m",
+                      "5m",
+                      "15m",
+                      "1h"
+                    ]
+                  }
+                },
+                "required": [
+                  "mint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized TokenChartPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/TokenChartPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Chart (15m): 1 candle | Latest close: $0.000024"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"oclhv\":[{\"open\":0.0000235,\"high\":0.0000245,\"low\":0.0000231,\"close\":0.000024,\"volume\":125000,\"time\":1766300000}]}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/token_bundlers": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.01"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Data"
+        ],
+        "operationId": "call_token_bundlers",
+        "summary": "Detect first buyer and top trader overlap for a token",
+        "description": "Bundler detection for a Solana token: cross-references first buyers against top traders to find wallet overlap. Returns suspicious wallets with first buy time, transaction count, and SOL spent. Flags coordinated buying patterns.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mint": {
+                    "type": "string",
+                    "description": "Solana mint address (base58)"
+                  }
+                },
+                "required": [
+                  "mint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized TokenBundlersPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/TokenBundlersPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Bundler Analysis: 1 suspicious overlap out of 50 first buyers"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"overlap\":{\"suspicious\":[\"ERTxeMLoJfJnBmpStLVyqMfzG2gsHbqdrPKtf4ekBcWk\"],\"suspiciousCount\":1,\"firstBuyersCount\":50,\"topTradersCount\":50},\"firstBuyers\":{\"traders\":[]},\"topTraders\":{\"traders\":[]},\"enriched\":[{\"address\":\"ERTxeMLoJfJnBmpStLVyqMfzG2gsHbqdrPKtf4ekBcWk\",\"firstBuyTime\":1766290000,\"lastBuyTime\":1766290120,\"txCount\":2,\"buyUsd\":1500}]}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/token_trades": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Data"
+        ],
+        "operationId": "call_token_trades",
+        "summary": "List recent trades for a Solana token",
+        "description": "Raw trade feed for a Solana token: returns trade type (buy/sell), price, volume, wallet address, timestamp, and tx signature for recent trades.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mint": {
+                    "type": "string",
+                    "description": "Solana mint address (base58)"
+                  }
+                },
+                "required": [
+                  "mint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized TokenTradesPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/TokenTradesPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Recent trades: 1 buy | Latest $420.00"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"trades\":[{\"tx\":\"5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW\",\"time\":1766300000,\"type\":\"buy\",\"wallet\":\"ERTxeMLoJfJnBmpStLVyqMfzG2gsHbqdrPKtf4ekBcWk\",\"token\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"amount\":17500000,\"priceUsd\":0.000024}],\"tokens\":{},\"pools\":{},\"wallets\":{},\"nextCursor\":\"1766300000_0\",\"hasNextPage\":true,\"sortDirection\":\"desc\"}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/token_holders": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Data"
+        ],
+        "operationId": "call_token_holders",
+        "summary": "List top holder distribution for a Solana token",
+        "description": "Top holder distribution for a Solana token: returns holder address, balance, percentage of supply, and USD value for the largest holders. Useful for concentration analysis and whale tracking.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mint": {
+                    "type": "string",
+                    "description": "Solana mint address (base58)"
+                  }
+                },
+                "required": [
+                  "mint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized TokenHoldersPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/TokenHoldersPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Top holders: #1 ERTxeMLo...BcWk (3.42%)"
+                    },
+                    {
+                      "type": "text",
+                      "text": "[{\"address\":\"ERTxeMLoJfJnBmpStLVyqMfzG2gsHbqdrPKtf4ekBcWk\",\"amount\":1000000000,\"percentage\":3.42,\"value\":{\"quote\":140.5,\"usd\":24000}}]"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/token_stats": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Data"
+        ],
+        "operationId": "call_token_stats",
+        "summary": "Get market statistics for a Solana token",
+        "description": "Market statistics for a Solana token: 24h volume, price change, liquidity, market cap, holder count, trade count, and average trade size. Numeric summary for quantitative screening.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mint": {
+                    "type": "string",
+                    "description": "Solana mint address (base58)"
+                  }
+                },
+                "required": [
+                  "mint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized TokenStatsPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/TokenStatsPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Stats 24h | Volume: $4.2M | Buys: 4,120 | Sells: 3,890"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"24h\":{\"buyers\":1850,\"sellers\":1710,\"volume\":{\"buys\":2200000,\"sells\":2000000,\"total\":4200000},\"transactions\":8010,\"buys\":4120,\"sells\":3890,\"wallets\":2940,\"price\":0.000024,\"priceChangePercentage\":4.12}}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/wallet_info": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Data"
+        ],
+        "operationId": "call_wallet_info",
+        "summary": "Get portfolio balances and value for a Solana wallet",
+        "description": "Solana wallet portfolio overview: returns token balances, total portfolio value in USD, token count, and recent activity summary for any wallet address.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "wallet": {
+                    "type": "string",
+                    "description": "Solana wallet address (base58)"
+                  }
+                },
+                "required": [
+                  "wallet"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized WalletInfoPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/WalletInfoPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Wallet ERTxeMLo...BcWk | Total: $4,820.15 (28.35 SOL)"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"tokens\":[{\"token\":{\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"symbol\":\"BONK\"},\"balance\":50000000,\"value\":1200}],\"total\":4820.15,\"totalSol\":28.35}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/wallet_trades": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Data"
+        ],
+        "operationId": "call_wallet_trades",
+        "summary": "List trade history for a Solana wallet",
+        "description": "Full trade history for a Solana wallet: returns each trade with mint, type (buy/sell), price, volume, timestamp, and transaction signature.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "wallet": {
+                    "type": "string",
+                    "description": "Solana wallet address (base58)"
+                  }
+                },
+                "required": [
+                  "wallet"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized WalletTradesPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/WalletTradesPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Wallet trades: 1 buy | Latest BONK"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"trades\":[{\"tx\":\"5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW\",\"time\":1766300000,\"type\":\"buy\",\"wallet\":\"ERTxeMLoJfJnBmpStLVyqMfzG2gsHbqdrPKtf4ekBcWk\",\"token\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"amount\":17500000,\"priceUsd\":0.000024}],\"tokens\":{},\"wallets\":{},\"nextCursor\":\"1766300000_0\",\"hasNextPage\":true,\"sortDirection\":\"desc\"}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/tx_summary": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.003"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Data"
+        ],
+        "operationId": "call_tx_summary",
+        "summary": "Summarize a Solana transaction from raw RPC data",
+        "description": "Solana transaction summary from raw RPC: returns slot, block time, status (success/failed), fee in lamports, fee payer, and instruction count. Useful for tx verification and debugging.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "signature": {
+                    "type": "string",
+                    "description": "Solana transaction signature (base58)"
+                  }
+                },
+                "required": [
+                  "signature"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized TxSummaryPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/TxSummaryPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Transaction 5VERv8NM...kQUW | Slot: 312000000 | Status: SUCCESS | Fee: 0.000005 SOL"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"signature\":\"5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW\",\"slot\":312000000,\"blockTime\":1766300000,\"status\":\"success\",\"fee\":5000,\"feePayer\":\"ERTxeMLoJfJnBmpStLVyqMfzG2gsHbqdrPKtf4ekBcWk\",\"instructionCount\":4}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/eval_snapshot": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.02"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Intelligence"
+        ],
+        "operationId": "call_eval_snapshot",
+        "summary": "Get technical indicators and risk metrics for a Solana token",
+        "description": "Full evaluation snapshot for a Solana token: returns technical indicators (RSI, VWAP, MACD, EMA crossover, volume profile), pool signals (liquidity, volume), qualify gates, market regime (trending/ranging/volatile), risk flags and risk metrics (volatility, drawdown), and derived metrics. Everything except buy/sell recommendations. See also: token_triage for a lighter assessment.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mint": {
+                    "type": "string",
+                    "description": "Solana mint address (base58)"
+                  },
+                  "strategy": {
+                    "type": "string",
+                    "description": "Evaluation strategy (default: minimal). Options: minimal, hybrid, poolflow, campaign.",
+                    "enum": [
+                      "minimal",
+                      "hybrid",
+                      "poolflow",
+                      "campaign"
+                    ]
+                  },
+                  "tier": {
+                    "type": "string",
+                    "description": "Evaluation depth. lite = indicators + derived only. full = everything including pool signals and risk.",
+                    "enum": [
+                      "lite",
+                      "full"
+                    ]
+                  }
+                },
+                "required": [
+                  "mint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized EvalSnapshotPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/EvalSnapshotPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "eval_snapshot: BONK | Price: $0.000024 | RSI(14): 54.20 | Regime: trending"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"schemaVersion\":\"1.0.0\",\"schemaId\":\"eval.snapshot.v1\",\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"symbol\":\"BONK\",\"priceUsd\":0.000024,\"priceChangePct15m\":1.45,\"createdAt\":1766300000000,\"strategy\":\"minimal\",\"evaluationTier\":\"full\",\"indicators\":{\"rsi\":54.2,\"emaFast\":0.0000239,\"emaSlow\":0.0000234,\"vwap\":0.0000237},\"derived\":{\"vwapPremiumPct\":1.27,\"emaSpreadPct\":2.14,\"atrPct\":3.1},\"risk\":{\"liquidityUsd\":12400000,\"marketCapUsd\":1800000000,\"topHolderPct\":3.42,\"volumeToLiquidityPct\":33.87},\"regime\":{\"status\":\"trending\",\"reasons\":[\"ema_bullish\"]},\"qualify\":{\"results\":[],\"passedAll\":true,\"passedExit\":true,\"passedWarn\":true,\"summary\":{\"failNames\":[]}},\"events\":{},\"coin\":{\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"symbol\":\"BONK\"},\"warnings\":[]}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/dossier": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.03"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Intelligence"
+        ],
+        "operationId": "call_dossier",
+        "summary": "Get a trading skill dossier for a Solana wallet",
+        "description": "Wallet skill dossier: evaluates a Solana wallet's trading technique with a composite scoring formula on live Data API history. Returns win rate, average gain percentage, trades-per-day frequency, days since last trade, composite score (0.0 to 1.0), and a composite activity tier. Per-coin breakdown with entry style detection and realized PnL stats. Reads up to 500 recent trades and computes FIFO realized outcomes per mint.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "wallet": {
+                    "type": "string",
+                    "description": "Solana wallet address (base58)"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Optional alias for the wallet"
+                  }
+                },
+                "required": [
+                  "wallet"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized DossierPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/DossierPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Wallet Dossier ERTxeMLo...BcWk | Score: 0.712 | Tier: WS"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"wallet\":\"ERTxeMLoJfJnBmpStLVyqMfzG2gsHbqdrPKtf4ekBcWk\",\"name\":null,\"score\":0.712,\"tier\":\"WS\",\"features\":{\"winRate\":0.65,\"avgGainPctWinners\":48.2,\"tradesPerDay\":4.5,\"daysSinceLastTrade\":0.3},\"overall\":{\"nCoins\":14,\"nClosedLegs\":22,\"medianHoldMins\":95,\"realizedWinRate\":0.65,\"openBagCount\":1,\"storyBagCount\":0},\"coins\":[{\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"symbol\":\"BONK\",\"nBuys\":3,\"nSells\":2,\"entryStyle\":\"dca\",\"realized\":{\"nClosed\":2,\"medianGainPct\":42},\"hasBag\":false,\"isStoryCoin\":false}],\"meta\":{\"totalTrades\":84,\"mintsAnalyzed\":14,\"fetchedAt\":\"2026-12-21T18:00:00.000Z\"}}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/confluence": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.05"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Intelligence"
+        ],
+        "operationId": "call_confluence",
+        "summary": "Find mints bought by several Solana wallets in one window",
+        "description": "Multi-wallet mint overlap detection across a configurable time window. Takes an array of Solana wallet addresses and returns which mints were bought by multiple wallets within the same short window. Detects coordinated buying patterns, copy-trading clusters, and potential insider activity. Requires wallets array (no default set, fully stateless). Parameters: threshold (default 3 wallets), windowMinutes (default 15), hours (default 24).\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "wallets": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Required: array of Solana wallet addresses to scan (stateless, no default set)."
+                  },
+                  "threshold": {
+                    "type": "number",
+                    "description": "Minimum number of wallets that must trade the same mint to flag it. Default: 3."
+                  },
+                  "windowMinutes": {
+                    "type": "number",
+                    "description": "Time window in minutes for grouping trades. Default: 15."
+                  },
+                  "hours": {
+                    "type": "number",
+                    "description": "How many hours of trade history to scan. Default: 24."
+                  }
+                },
+                "required": [
+                  "wallets"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized ConfluencePayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/ConfluencePayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "CONFLUENCE SCAN: 1 event | 3 wallets scanned"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"events\":[{\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"wallets\":[\"ERTxeMLoJfJnBmpStLVyqMfzG2gsHbqdrPKtf4ekBcWk\"],\"count\":3,\"windowStart\":1766299100,\"windowEnd\":1766300000}],\"walletsScanned\":3,\"totalBuys\":12,\"parameters\":{\"threshold\":3,\"windowMinutes\":15,\"hours\":24}}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    },
+    "/api/tools/autopsy": {
+      "post": {
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.02"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "tags": [
+          "Intelligence"
+        ],
+        "operationId": "call_autopsy",
+        "summary": "Analyze one Solana wallet's entries and exits on one token",
+        "description": "Wallet-mint forensic analysis: tracks every entry and exit of a specific wallet on a specific token. Returns realized PnL per leg (in USD and SOL), entry style detection (DCA, snipe, ladder), hold duration per position, net realized PnL, and trade count. Deep tactical analysis of how a wallet traded a single mint.\n\nThis REST discovery endpoint advertises the same x402 Solana payment requirements as the MCP tool. Call without payment metadata to receive an HTTP 402 with payment requirements. After paying via USDC on Solana mainnet, retry the same call with the x402 payment signature.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "wallet": {
+                    "type": "string",
+                    "description": "Solana wallet address (base58)"
+                  },
+                  "mint": {
+                    "type": "string",
+                    "description": "Solana mint address (base58)"
+                  }
+                },
+                "required": [
+                  "wallet",
+                  "mint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid tool result: dual format (human text + structured JSON)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DualToolResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/components/schemas/ToolResultContentItem"
+                            },
+                            {
+                              "type": "object",
+                              "description": "JSON-serialized AutopsyPayload payload.",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "text"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "contentMediaType": "application/json",
+                                  "contentSchema": {
+                                    "$ref": "#/components/schemas/AutopsyPayload"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "AUTOPSY | Wallet ERTxeMLo...BcWk | Mint BONK | Net: +$420.00 | Style: dca"
+                    },
+                    {
+                      "type": "text",
+                      "text": "{\"wallet\":\"ERTxeMLoJfJnBmpStLVyqMfzG2gsHbqdrPKtf4ekBcWk\",\"mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"firstBuyTs\":1766200000,\"lastSellTs\":1766280000,\"lastTradeTs\":1766280000,\"nBuys\":3,\"nSells\":2,\"entryStyle\":\"dca\",\"entryStyleConfidence\":0.85,\"totalBuyUsd\":1000,\"totalSellUsd\":1420,\"netUsd\":420,\"realized\":{\"nClosed\":2,\"medianGainPct\":42,\"p75GainPct\":55,\"medianHoldMins\":180},\"winRate\":1,\"residualSizePct\":0,\"hasBag\":false,\"isStoryCoin\":false,\"isMegaWinner\":false,\"venueMix\":{\"raydium\":1},\"timeline\":[]}"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required: includes x402 payment metadata (network, asset, amount, payTo address)"
+          },
+          "429": {
+            "description": "Rate limited: discovery tier only"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ToolResultContentItem": {
+        "type": "object",
+        "description": "One text block inside an MCP-style tool result.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "text"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ]
+      },
+      "DualToolResponse": {
+        "type": "object",
+        "description": "Dual-format tool response envelope returned by POST /api/tools/{toolName}. content[0].text is a human-readable summary; content[1].text is a JSON-encoded string containing the tool-specific structured payload.",
+        "properties": {
+          "content": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Two text items: [0] human-readable summary text, [1] JSON-serialized structured payload.",
+            "prefixItems": [
+              {
+                "type": "object",
+                "description": "Human-readable text summary.",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "text"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "text"
+                ]
+              },
+              {
+                "type": "object",
+                "description": "JSON-serialized structured payload for this tool.",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "text"
+                  },
+                  "text": {
+                    "type": "string",
+                    "contentMediaType": "application/json"
+                  }
+                },
+                "required": [
+                  "type",
+                  "text"
+                ]
+              }
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ToolResultContentItem"
+            }
+          },
+          "isError": {
+            "type": "boolean",
+            "description": "Present and true when the tool returned an error (for example, invalid input or upstream failure)."
+          },
+          "structuredContent": {
+            "type": "object",
+            "description": "Present on mint-not-found responses with { mint, status: 'not_found', message, lookups }.",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "content"
+        ]
+      },
+      "WalletPnlPayload": {
+        "type": "object",
+        "description": "Realized and unrealized PnL breakdown for a Solana wallet.",
+        "properties": {
+          "wallet": {
+            "type": "string"
+          },
+          "pnlMode": {
+            "type": "string"
+          },
+          "identity": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "pnl": {
+                "type": "object",
+                "properties": {
+                  "realized": {
+                    "type": "number"
+                  },
+                  "unrealized": {
+                    "type": "number"
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                }
+              },
+              "invested": {
+                "type": "number"
+              },
+              "proceeds": {
+                "type": "number"
+              },
+              "openPositions": {
+                "type": "object",
+                "properties": {
+                  "cost": {
+                    "type": "number"
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                }
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "buys": {
+                    "type": "integer"
+                  },
+                  "sells": {
+                    "type": "integer"
+                  },
+                  "trades": {
+                    "type": "integer"
+                  },
+                  "tokensTraded": {
+                    "type": "integer"
+                  },
+                  "tokensHeldEver": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "averages": {
+                "type": "object",
+                "properties": {
+                  "buy": {
+                    "type": "number"
+                  },
+                  "sell": {
+                    "type": "number"
+                  }
+                }
+              },
+              "roi": {
+                "type": "number"
+              },
+              "timing": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "additionalProperties": true
+          },
+          "analysis": {
+            "type": "object",
+            "properties": {
+              "winRate": {
+                "type": "number"
+              },
+              "avgPnlPerAsset": {
+                "type": "number"
+              },
+              "avgBuyValue": {
+                "type": "number"
+              },
+              "tokens": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "distribution": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            },
+            "additionalProperties": true
+          },
+          "stats": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "holding": {
+                "type": "integer"
+              },
+              "sold": {
+                "type": "integer"
+              },
+              "profitable": {
+                "type": "integer"
+              },
+              "losing": {
+                "type": "integer"
+              }
+            }
+          },
+          "tags": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "TxSummaryPayload": {
+        "type": "object",
+        "description": "Parsed Solana transaction summary from RPC getTransaction.",
+        "properties": {
+          "signature": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "integer"
+          },
+          "blockTime": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "success",
+              "failed",
+              "not_found"
+            ]
+          },
+          "fee": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Transaction fee in lamports."
+          },
+          "feePayer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instructionCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "signature",
+          "status"
+        ]
+      },
+      "TokenInfoPayload": {
+        "type": "object",
+        "description": "Solana token metadata, pools, price change events, risk flags, and activity counts.",
+        "properties": {
+          "token": {
+            "type": "object",
+            "properties": {
+              "mint": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "decimals": {
+                "type": "integer"
+              },
+              "uri": {
+                "type": "string"
+              },
+              "image": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          },
+          "pools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "events": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "risk": {
+            "type": "object",
+            "properties": {
+              "top10": {
+                "type": "number"
+              },
+              "rugged": {
+                "type": "boolean"
+              },
+              "score": {
+                "type": "number"
+              },
+              "risks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            },
+            "additionalProperties": true
+          },
+          "buys": {
+            "type": "integer"
+          },
+          "sells": {
+            "type": "integer"
+          },
+          "txns": {
+            "type": "integer"
+          },
+          "holders": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "TokenPricePayload": {
+        "type": "object",
+        "description": "Current token price, quote price, liquidity, market cap, and multi-interval price changes.",
+        "properties": {
+          "price": {
+            "type": "number"
+          },
+          "priceQuote": {
+            "type": "number"
+          },
+          "liquidity": {
+            "type": "number"
+          },
+          "marketCap": {
+            "type": "number"
+          },
+          "lastUpdated": {
+            "type": "integer"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "priceChanges": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "TokenOverviewPayload": {
+        "$ref": "#/components/schemas/TokenInfoPayload"
+      },
+      "TokenTrendingPayload": {
+        "type": "array",
+        "description": "Trending Solana tokens for the requested timeframe.",
+        "items": {
+          "$ref": "#/components/schemas/TokenInfoPayload"
+        }
+      },
+      "TokenChartPayload": {
+        "type": "object",
+        "description": "OHLCV price candles for a Solana token.",
+        "properties": {
+          "oclhv": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "open": {
+                  "type": "number"
+                },
+                "high": {
+                  "type": "number"
+                },
+                "low": {
+                  "type": "number"
+                },
+                "close": {
+                  "type": "number"
+                },
+                "volume": {
+                  "type": "number"
+                },
+                "time": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "open",
+                "high",
+                "low",
+                "close",
+                "volume",
+                "time"
+              ]
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "TokenTradesPayload": {
+        "type": "object",
+        "description": "Recent trades for a Solana token with token, pool, and wallet identity maps.",
+        "properties": {
+          "trades": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tx": {
+                  "type": "string"
+                },
+                "slot": {
+                  "type": "integer"
+                },
+                "time": {
+                  "type": "number"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "wallet": {
+                  "type": "string"
+                },
+                "token": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "priceUsd": {
+                  "type": "number"
+                },
+                "volume": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "tokens": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "pools": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "wallets": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasNextPage": {
+            "type": "boolean"
+          },
+          "sortDirection": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "TokenHoldersPayload": {
+        "type": "array",
+        "description": "Largest holders of a Solana token.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "address": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            },
+            "percentage": {
+              "type": "number"
+            },
+            "value": {
+              "type": "object",
+              "properties": {
+                "quote": {
+                  "type": "number"
+                },
+                "usd": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "required": [
+            "address",
+            "amount",
+            "percentage"
+          ]
+        }
+      },
+      "TokenStatsPayload": {
+        "type": "object",
+        "description": "Market statistics keyed by timeframe (1m, 5m, 15m, 30m, 1h, 2h, 3h, 4h, 5h, 6h, 12h, 24h).",
+        "properties": {
+          "1m": {
+            "type": "object",
+            "properties": {
+              "buyers": {
+                "type": "number"
+              },
+              "sellers": {
+                "type": "number"
+              },
+              "volume": {
+                "type": "object",
+                "properties": {
+                  "buys": {
+                    "type": "number"
+                  },
+                  "sells": {
+                    "type": "number"
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                }
+              },
+              "transactions": {
+                "type": "number"
+              },
+              "buys": {
+                "type": "number"
+              },
+              "sells": {
+                "type": "number"
+              },
+              "wallets": {
+                "type": "number"
+              },
+              "price": {
+                "type": "number"
+              },
+              "priceChangePercentage": {
+                "type": "number"
+              }
+            }
+          },
+          "5m": {
+            "type": "object",
+            "properties": {
+              "buyers": {
+                "type": "number"
+              },
+              "sellers": {
+                "type": "number"
+              },
+              "volume": {
+                "type": "object",
+                "properties": {
+                  "buys": {
+                    "type": "number"
+                  },
+                  "sells": {
+                    "type": "number"
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                }
+              },
+              "transactions": {
+                "type": "number"
+              },
+              "buys": {
+                "type": "number"
+              },
+              "sells": {
+                "type": "number"
+              },
+              "wallets": {
+                "type": "number"
+              },
+              "price": {
+                "type": "number"
+              },
+              "priceChangePercentage": {
+                "type": "number"
+              }
+            }
+          },
+          "15m": {
+            "type": "object",
+            "properties": {
+              "buyers": {
+                "type": "number"
+              },
+              "sellers": {
+                "type": "number"
+              },
+              "volume": {
+                "type": "object",
+                "properties": {
+                  "buys": {
+                    "type": "number"
+                  },
+                  "sells": {
+                    "type": "number"
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                }
+              },
+              "transactions": {
+                "type": "number"
+              },
+              "buys": {
+                "type": "number"
+              },
+              "sells": {
+                "type": "number"
+              },
+              "wallets": {
+                "type": "number"
+              },
+              "price": {
+                "type": "number"
+              },
+              "priceChangePercentage": {
+                "type": "number"
+              }
+            }
+          },
+          "30m": {
+            "type": "object",
+            "properties": {
+              "buyers": {
+                "type": "number"
+              },
+              "sellers": {
+                "type": "number"
+              },
+              "volume": {
+                "type": "object",
+                "properties": {
+                  "buys": {
+                    "type": "number"
+                  },
+                  "sells": {
+                    "type": "number"
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                }
+              },
+              "transactions": {
+                "type": "number"
+              },
+              "buys": {
+                "type": "number"
+              },
+              "sells": {
+                "type": "number"
+              },
+              "wallets": {
+                "type": "number"
+              },
+              "price": {
+                "type": "number"
+              },
+              "priceChangePercentage": {
+                "type": "number"
+              }
+            }
+          },
+          "1h": {
+            "type": "object",
+            "properties": {
+              "buyers": {
+                "type": "number"
+              },
+              "sellers": {
+                "type": "number"
+              },
+              "volume": {
+                "type": "object",
+                "properties": {
+                  "buys": {
+                    "type": "number"
+                  },
+                  "sells": {
+                    "type": "number"
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                }
+              },
+              "transactions": {
+                "type": "number"
+              },
+              "buys": {
+                "type": "number"
+              },
+              "sells": {
+                "type": "number"
+              },
+              "wallets": {
+                "type": "number"
+              },
+              "price": {
+                "type": "number"
+              },
+              "priceChangePercentage": {
+                "type": "number"
+              }
+            }
+          },
+          "6h": {
+            "type": "object",
+            "properties": {
+              "buyers": {
+                "type": "number"
+              },
+              "sellers": {
+                "type": "number"
+              },
+              "volume": {
+                "type": "object",
+                "properties": {
+                  "buys": {
+                    "type": "number"
+                  },
+                  "sells": {
+                    "type": "number"
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                }
+              },
+              "transactions": {
+                "type": "number"
+              },
+              "buys": {
+                "type": "number"
+              },
+              "sells": {
+                "type": "number"
+              },
+              "wallets": {
+                "type": "number"
+              },
+              "price": {
+                "type": "number"
+              },
+              "priceChangePercentage": {
+                "type": "number"
+              }
+            }
+          },
+          "12h": {
+            "type": "object",
+            "properties": {
+              "buyers": {
+                "type": "number"
+              },
+              "sellers": {
+                "type": "number"
+              },
+              "volume": {
+                "type": "object",
+                "properties": {
+                  "buys": {
+                    "type": "number"
+                  },
+                  "sells": {
+                    "type": "number"
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                }
+              },
+              "transactions": {
+                "type": "number"
+              },
+              "buys": {
+                "type": "number"
+              },
+              "sells": {
+                "type": "number"
+              },
+              "wallets": {
+                "type": "number"
+              },
+              "price": {
+                "type": "number"
+              },
+              "priceChangePercentage": {
+                "type": "number"
+              }
+            }
+          },
+          "24h": {
+            "type": "object",
+            "properties": {
+              "buyers": {
+                "type": "number"
+              },
+              "sellers": {
+                "type": "number"
+              },
+              "volume": {
+                "type": "object",
+                "properties": {
+                  "buys": {
+                    "type": "number"
+                  },
+                  "sells": {
+                    "type": "number"
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                }
+              },
+              "transactions": {
+                "type": "number"
+              },
+              "buys": {
+                "type": "number"
+              },
+              "sells": {
+                "type": "number"
+              },
+              "wallets": {
+                "type": "number"
+              },
+              "price": {
+                "type": "number"
+              },
+              "priceChangePercentage": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "additionalProperties": {
+          "type": "object",
+          "properties": {
+            "buyers": {
+              "type": "number"
+            },
+            "sellers": {
+              "type": "number"
+            },
+            "volume": {
+              "type": "object",
+              "properties": {
+                "buys": {
+                  "type": "number"
+                },
+                "sells": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                }
+              }
+            },
+            "transactions": {
+              "type": "number"
+            },
+            "buys": {
+              "type": "number"
+            },
+            "sells": {
+              "type": "number"
+            },
+            "wallets": {
+              "type": "number"
+            },
+            "price": {
+              "type": "number"
+            },
+            "priceChangePercentage": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "WalletInfoPayload": {
+        "type": "object",
+        "description": "Portfolio token balances and total value for a Solana wallet.",
+        "properties": {
+          "tokens": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "token": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "pools": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "balance": {
+                  "type": "number"
+                },
+                "value": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "Total portfolio value in USD."
+          },
+          "totalSol": {
+            "type": "number",
+            "description": "Total portfolio value in SOL."
+          }
+        },
+        "additionalProperties": true
+      },
+      "WalletTradesPayload": {
+        "type": "object",
+        "description": "Recent trade history for a Solana wallet with token and wallet metadata maps.",
+        "properties": {
+          "trades": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tx": {
+                  "type": "string"
+                },
+                "slot": {
+                  "type": "integer"
+                },
+                "time": {
+                  "type": "number"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "wallet": {
+                  "type": "string"
+                },
+                "token": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "priceUsd": {
+                  "type": "number"
+                },
+                "volume": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "tokens": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "wallets": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasNextPage": {
+            "type": "boolean"
+          },
+          "sortDirection": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "TokenBundlersPayload": {
+        "type": "object",
+        "description": "Overlap between a token's first buyers and top traders.",
+        "properties": {
+          "mint": {
+            "type": "string"
+          },
+          "overlap": {
+            "type": "object",
+            "properties": {
+              "suspicious": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "suspiciousCount": {
+                "type": "integer"
+              },
+              "firstBuyersCount": {
+                "type": "integer"
+              },
+              "topTradersCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "suspicious",
+              "suspiciousCount",
+              "firstBuyersCount",
+              "topTradersCount"
+            ]
+          },
+          "firstBuyers": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "topTraders": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "enriched": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "firstBuyTime": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "lastBuyTime": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "txCount": {
+                  "type": "integer"
+                },
+                "buyUsd": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "address",
+                "txCount",
+                "buyUsd"
+              ]
+            }
+          }
+        },
+        "required": [
+          "mint",
+          "overlap",
+          "enriched"
+        ]
+      },
+      "TokenTriagePayload": {
+        "type": "object",
+        "description": "Rapid risk triage assessment combining token info, price, chart, stats, and triage score.",
+        "properties": {
+          "mint": {
+            "type": "string"
+          },
+          "info": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenInfoPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenPricePayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenChartPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenStatsPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "triage": {
+            "type": "object",
+            "properties": {
+              "tier": {
+                "type": "string",
+                "enum": [
+                  "STRONG",
+                  "MODERATE",
+                  "NEUTRAL",
+                  "WEAK",
+                  "AVOID"
+                ]
+              },
+              "score": {
+                "type": "integer"
+              },
+              "signals": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "tier",
+              "score",
+              "signals"
+            ]
+          }
+        },
+        "required": [
+          "mint",
+          "triage"
+        ]
+      },
+      "TokenScanPayload": {
+        "type": "object",
+        "description": "5-call composite token scan aggregating info, price, 15m chart, top holders, and recent trades.",
+        "properties": {
+          "mint": {
+            "type": "string"
+          },
+          "info": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenInfoPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenPricePayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenChartPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holders": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenHoldersPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trades": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenTradesPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mint"
+        ]
+      },
+      "EvalSnapshotPayload": {
+        "type": "object",
+        "description": "Technical indicators, derived metrics, risk metrics, regime, and qualify gates for a Solana token.",
+        "properties": {
+          "schemaVersion": {
+            "type": "string"
+          },
+          "schemaId": {
+            "type": "string"
+          },
+          "mint": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priceUsd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "priceChangePct15m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "minimal",
+              "hybrid",
+              "poolflow",
+              "campaign"
+            ]
+          },
+          "evaluationTier": {
+            "type": "string",
+            "enum": [
+              "lite",
+              "full"
+            ]
+          },
+          "indicators": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "derived": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "risk": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "regime": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "qualify": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "results": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "passedAll": {
+                "type": "boolean"
+              },
+              "passedExit": {
+                "type": "boolean"
+              },
+              "passedWarn": {
+                "type": "boolean"
+              },
+              "summary": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          },
+          "events": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "coin": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "schemaId",
+          "mint",
+          "createdAt",
+          "strategy",
+          "evaluationTier",
+          "indicators",
+          "derived"
+        ]
+      },
+      "AutopsyPayload": {
+        "type": "object",
+        "description": "Forensic FIFO trade analysis for one wallet on one Solana token.",
+        "properties": {
+          "wallet": {
+            "type": "string"
+          },
+          "mint": {
+            "type": "string"
+          },
+          "firstBuyTs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lastSellTs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lastTradeTs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nBuys": {
+            "type": "integer"
+          },
+          "nSells": {
+            "type": "integer"
+          },
+          "entryStyle": {
+            "type": "string"
+          },
+          "entryStyleConfidence": {
+            "type": "number"
+          },
+          "entrySpacingMinsAvg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "entrySpacingMinsStd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "totalBuyUsd": {
+            "type": "number"
+          },
+          "totalSellUsd": {
+            "type": "number"
+          },
+          "netUsd": {
+            "type": "number"
+          },
+          "realized": {
+            "type": "object",
+            "properties": {
+              "nClosed": {
+                "type": "integer"
+              },
+              "medianGainPct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "p75GainPct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "medianHoldMins": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "maxGainPct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "maxLossPct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avgGainPctWinners": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avgLossPctLosers": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "winRate": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "residualSizePct": {
+            "type": "number"
+          },
+          "hasBag": {
+            "type": "boolean"
+          },
+          "currentPnL": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "isStoryCoin": {
+            "type": "boolean"
+          },
+          "isMegaWinner": {
+            "type": "boolean"
+          },
+          "venueMix": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "wallet",
+          "mint",
+          "nBuys",
+          "nSells",
+          "realized"
+        ]
+      },
+      "DossierPayload": {
+        "type": "object",
+        "description": "Wallet trading technique dossier with composite score, tier, and per-coin breakdown.",
+        "properties": {
+          "wallet": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "score": {
+            "type": "number"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "WS",
+              "POLL",
+              "COLD"
+            ]
+          },
+          "features": {
+            "type": "object",
+            "properties": {
+              "winRate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "avgGainPctWinners": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "tradesPerDay": {
+                "type": "number"
+              },
+              "daysSinceLastTrade": {
+                "type": "number"
+              }
+            }
+          },
+          "overall": {
+            "type": "object",
+            "properties": {
+              "nCoins": {
+                "type": "integer"
+              },
+              "nClosedLegs": {
+                "type": "integer"
+              },
+              "medianHoldMins": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "realizedWinRate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "realizedAvgGainPctWinners": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "realizedAvgLossPctLosers": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "openBagCount": {
+                "type": "integer"
+              },
+              "storyBagCount": {
+                "type": "integer"
+              },
+              "bagConcentration": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "coins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mint": {
+                  "type": "string"
+                },
+                "symbol": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "nBuys": {
+                  "type": "integer"
+                },
+                "nSells": {
+                  "type": "integer"
+                },
+                "entryStyle": {
+                  "type": "string"
+                },
+                "realized": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "hasBag": {
+                  "type": "boolean"
+                },
+                "isStoryCoin": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "totalTrades": {
+                "type": "integer"
+              },
+              "mintsAnalyzed": {
+                "type": "integer"
+              },
+              "fetchedAt": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "wallet"
+        ]
+      },
+      "ConfluencePayload": {
+        "type": "object",
+        "description": "Multi-wallet mint overlap scan result.",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mint": {
+                  "type": "string"
+                },
+                "wallets": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "windowStart": {
+                  "type": "integer"
+                },
+                "windowEnd": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "mint",
+                "wallets",
+                "count",
+                "windowStart",
+                "windowEnd"
+              ]
+            }
+          },
+          "walletsScanned": {
+            "type": "integer"
+          },
+          "totalBuys": {
+            "type": "integer"
+          },
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "threshold": {
+                "type": "integer"
+              },
+              "windowMinutes": {
+                "type": "number"
+              },
+              "hours": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "threshold",
+              "windowMinutes",
+              "hours"
+            ]
+          }
+        },
+        "required": [
+          "events",
+          "walletsScanned",
+          "totalBuys",
+          "parameters"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "siwx": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Sign-In-With-X wallet authentication scheme for identity-gated routes. LFGBot currently has no SIWX-only routes."
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "https://lfgbot.humbledigital.net"
+    }
+  ]
+}
