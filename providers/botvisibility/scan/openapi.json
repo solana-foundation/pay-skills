@@ -44,7 +44,7 @@
             }
           },
           "502": {
-            "description": "Scan failed or did not complete in time; payment is not settled.",
+            "description": "Scan failed or did not complete in time. Refunded for x402 upto; charged for x402 exact and MPP.",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
             }
@@ -61,7 +61,7 @@
       "post": {
         "tags": ["Answer"],
         "summary": "Fetch a grounded, excerpt-cited answer from any website",
-        "description": "Ask a question about any URL and get back a grounded answer at a fraction of the tokens of scraping the page yourself (typically 95-99% fewer). A deterministic grounding verifier requires every excerpt to be a verbatim substring of the fetched source and the answer to be fully covered by those excerpts, so it never fabricates — if the answer is not on the page you get an honest not_found. robots.txt and no-AI signals are always honored. Billing is enforced on-chain: HTTP 200 (settling the x402 payment) is returned only for state=answered; not_found, already_efficient, payment_required, and unreachable come back as 422 with the full result body and cost nothing.",
+        "description": "Ask a question about any URL and get back a grounded answer at a fraction of the tokens of scraping the page yourself (typically 95-99% fewer). A deterministic grounding verifier requires every excerpt to be a verbatim substring of the fetched source and the answer to be fully covered by those excerpts, so it never fabricates — if the answer is not on the page you get an honest not_found. robots.txt and no-AI signals are always honored. HTTP 200 is returned only for state=answered; every other state comes back as 422 with the full result body. x402 upto payments are refunded on a 422; x402 exact and MPP are charged for every request.",
         "operationId": "answerQuestion",
         "requestBody": {
           "required": true,
@@ -77,7 +77,7 @@
         },
         "responses": {
           "200": {
-            "description": "Grounded answer (state=answered) with verbatim excerpts, sources, and a token-economics receipt. This is the only response that settles the payment.",
+            "description": "Grounded answer (state=answered) with verbatim excerpts, sources, and a token-economics receipt.",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/AnswerResponse" } }
             }
@@ -95,7 +95,7 @@
             }
           },
           "422": {
-            "description": "Terminal non-answered result (not_found, already_efficient, payment_required, or unreachable) with the full result body. The payment is not settled — these outcomes are free.",
+            "description": "Terminal non-answered result (not_found, already_efficient, payment_required, or unreachable) with the full result body. Refunded for x402 upto; charged for x402 exact and MPP.",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/AnswerResponse" } }
             }
@@ -179,11 +179,12 @@
       "AnswerResponse": {
         "type": "object",
         "description": "One response shape for all terminal states; branch on `state`.",
+        "required": ["state"],
         "properties": {
           "state": {
             "type": "string",
             "enum": ["answered", "not_found", "already_efficient", "payment_required", "unreachable"],
-            "description": "Terminal state. `answered`: grounded answer or verified excerpts. `not_found`: the answer is not in the source within the 3-fetch cap. `already_efficient`: the page is already token-lean — fetch `direct_url` yourself. `payment_required`: the source page itself returned HTTP 402; its x402 quote is in `payment`. `unreachable`: policy block, HTTP error, or timeout (see `reason`). Only `answered` bills.",
+            "description": "Terminal state. `answered`: grounded answer or verified excerpts. `not_found`: the answer is not in the source within the 3-fetch cap. `already_efficient`: the page is already token-lean — fetch `direct_url` yourself. `payment_required`: the source page itself returned HTTP 402; its x402 quote is in `payment`. `unreachable`: policy block, HTTP error, or timeout (see `reason`).",
             "example": "answered"
           },
           "confidence": {
@@ -242,7 +243,17 @@
           },
           "payment": {
             "type": "object",
-            "description": "Present when state=payment_required: the source page's own x402 quote (a price, not a block)."
+            "description": "Present when state=payment_required: the source page's own x402 quote (a price, not a block).",
+            "properties": {
+              "x402": { "type": "boolean", "description": "Whether the page sent an x402 quote." },
+              "scheme": { "type": ["string", "null"], "description": "Payment scheme, e.g. exact." },
+              "network": { "type": ["string", "null"], "description": "Payment network." },
+              "asset": { "type": ["string", "null"], "description": "Token requested." },
+              "pay_to": { "type": ["string", "null"], "description": "Recipient address." },
+              "raw_amount": { "type": ["string", "null"], "description": "Exact amount in the token's base units." },
+              "amount_usd": { "type": ["number", "null"], "description": "Best-effort USD estimate." },
+              "description": { "type": ["string", "null"], "description": "The page's own description of the purchase." }
+            }
           },
           "reason": {
             "type": "string",
