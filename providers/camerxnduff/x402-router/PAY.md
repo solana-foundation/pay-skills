@@ -1,7 +1,7 @@
 ---
 name: x402-router
 title: "X402 Router"
-description: "Live x402 directory and router: 79,700+ live-verified x402 endpoints across 7,200+ hosts, with reliability scores, free search and preflight, and paid best-match routing for $0.01 USDC on Base and Solana."
+description: "Live x402 directory and router: 80,000+ live-verified endpoints across 7,300+ hosts, with reliability scores, free search and preflight, and paid best-match routing for $0.01 USDC on Base and Solana."
 use_case: "Use when an agent needs to find a live, working x402 API for a task, compare x402 endpoints by price, chain and reliability, check an endpoint before paying, or route to the best match with backups."
 category: search
 service_url: https://x402route.com
@@ -10,7 +10,7 @@ openapi:
 ---
 
 X402 Router is a live directory and router for x402 (HTTP 402 pay-per-call)
-APIs. It tracks 79,700+ live-verified x402 endpoints across 7,200+ hosts,
+APIs. It tracks 80,000+ live-verified endpoints across 7,300+ hosts,
 re-probes them, validates each 402 body and scores reliability from 0 to 100.
 
 Free endpoints (no payment):
