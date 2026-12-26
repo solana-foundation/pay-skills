@@ -5,7 +5,7 @@ description: "x402 store for AI agents: x402 endpoint trust checks, prompt-injec
 use_case: "Use before paying an unknown x402 endpoint, to read a web page without prompt injections, or to look up French companies, addresses and coordinates in JSON."
 category: security
 service_url: https://api.store402.fr
-version: v0.14.0
+version: v0.54.15
 openapi:
   path: openapi.json
 ---
