@@ -7,18 +7,6 @@ category: compute
 service_url: https://miak.ai
 openapi:
   path: openapi.json
-endpoints:
-  - method: POST
-    path: "v1/jobs/paid-solana"
-    resource: paid-solana
-    description: "Submit a GPU job paid in USDC on Solana mainnet via x402 (exact scheme). Price is quoted per job by GPU class and booked seconds before payment, and the 402 challenge returns the exact terms; the tier price shown is the reference job, one hour of RTX 4090. Every completed job issues a public receipt anchored on Hedera."
-    pricing:
-      dimensions:
-        - direction: usage
-          unit: requests
-          scale: 1
-          tiers:
-            - price_usd: 0.40
 ---
 
 # Miak
