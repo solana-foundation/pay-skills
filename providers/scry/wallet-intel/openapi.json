@@ -3,8 +3,8 @@
   "info": {
     "title": "Scry Wallet Intelligence",
     "version": "0.1.0",
-    "summary": "Pay-per-request Solana wallet intelligence and forensic evidence for agents.",
-    "description": "Evidence-only Solana wallet screening, counterparty graphs, funding lineage, bundler checks, transfers, PnL context, Pump.fun cohorts, mint risk, watchlists, and priority fees.",
+    "summary": "Solana wallet evidence, launch research and transaction fees for agents.",
+    "description": "Solana wallet screening, SOL balance changes, funding sources, deployer history and priority fees. Responses include coverage and freshness information. Pay per request with x402.",
     "x-logo": {
       "url": "https://scry.solanahub.de/x402/assets/scry-wallet-intelligence-512.png",
       "altText": "Scry Wallet Intelligence"
@@ -13,13 +13,12 @@
       "name": "Scry Wallet Intelligence",
       "url": "https://solanahub.de/en/scry/"
     },
-    "x-guidance": "Start with GET /x402/wallet/{address}/quick-flag ($0.001) for the cheapest coverage and evidence check. Escalate only the dimensions the task needs: PnL ($0.002), live priority fees ($0.005), bundler evidence ($0.01), funding lineage ($0.03), pairwise wallet connections ($0.04), or a forensic dossier ($0.05). Use launch-window-cluster for launch-cohort evidence and full-context-pro only when the combined evidence surface is worth the higher spend. Read coverage_status, confidence, freshness timestamps, field provenance, and methodology before applying caller-owned policy; absent evidence and partial coverage are not negative findings. No API key or subscription is required. Call a paid endpoint without X-PAYMENT to receive the x402 challenge, pay the declared USDC amount, then retry the identical request.",
+    "x-guidance": "Check wallet coverage first. Inspect the current x402 payment offer and your spending limit before authorizing a request. Missing values are unknown.",
     "x-provider": "Scry",
     "x-contract-source": "https://scry.solanahub.de/openapi.json"
   },
   "externalDocs": {
-    "description": "Scry product overview and live discovery",
-    "url": "https://solanahub.de/en/scry/"
+    "url": "https://scry.solanahub.de/openapi.json"
   },
   "servers": [
     {
@@ -27,21 +26,56 @@
     }
   ],
   "paths": {
-    "/x402/solana/hot-wallets/daily": {
+    "/x402/network/priority-fees-live": {
       "get": {
         "tags": [
           "x402-paid",
           "solana",
-          "daily-hot-wallets",
-          "cohort",
-          "wallet-intelligence",
+          "priority-fees",
+          "priority-fee-estimate",
+          "onchain-priority-fee-api",
+          "transaction-fees",
+          "compute-budget",
+          "jupiter",
+          "raydium",
+          "network-fees",
           "x402-data-broker",
-          "solana-x402-data-marketplace",
-          "agent-product"
+          "solana-x402-data-marketplace"
         ],
-        "summary": "List notable Solana wallets for daily review",
-        "description": "Low-cost daily Solana notable-wallet cohort for autonomous agents. Returns today's ranked cohort shortlist, pre-filtered against known routers, exchanges, services, and vaults. Each wallet includes source-rank context, Scry coverage gaps, cluster tags, missing dimensions, and a credit-aware depth-call plan before single-wallet forensics. Use for daily discovery and routing. Not for one-wallet transaction rows; use Wallet Transfer Tape for that object. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.10. Requires x402 exact payment.",
-        "parameters": [],
+        "summary": "Fetch live Solana priority-fee estimates",
+        "description": "Solana priority fee estimates via x402: micro-lamports per compute unit for global, Jupiter, Raydium or custom account keys. Lookback 1-150 slots (default 50), 20-second cache. Network fee evidence, not a wallet check; no transaction inclusion guarantee. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.005. Requires x402 exact payment.",
+        "parameters": [
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Optional preset: global, jupiter_swap, or raydium_amm. Defaults to global."
+            },
+            "example": "global"
+          },
+          {
+            "name": "account_keys",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Optional list of 1 to 20 Solana account keys separated by commas or spaces. Overrides preset keys when provided."
+            },
+            "example": "11111111111111111111111111111111"
+          },
+          {
+            "name": "lookback_slots",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "description": "Optional lookback slots for onchain estimate. Clamped to 1-150. Defaults to 50."
+            },
+            "example": 50
+          }
+        ],
         "responses": {
           "200": {
             "description": "Paid intelligence response",
@@ -50,10 +84,14 @@
                 "schema": {
                   "type": "object",
                   "required": [
+                    "status",
                     "product",
-                    "wallet_count",
-                    "wallets",
+                    "preset",
+                    "supported",
+                    "estimate",
+                    "coverage",
                     "evidence_pack",
+                    "workflow_continuation",
                     "agent_decision_support",
                     "spend_rationale",
                     "methodology"
@@ -69,7 +107,7 @@
                     },
                     "product": {
                       "type": "string",
-                      "const": "scry_daily_hot_wallets"
+                      "const": "scry_priority_fees_live"
                     },
                     "as_of": {
                       "type": "string"
@@ -85,29 +123,344 @@
                       "minimum": 0,
                       "maximum": 1
                     },
-                    "generated_at": {
+                    "preset": {
                       "type": "string"
                     },
-                    "wallet_count": {
-                      "type": "number"
-                    },
-                    "buyer_job": {
+                    "preset_label": {
                       "type": "string"
                     },
-                    "wallets": {
+                    "account_keys": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "type": "string"
                       }
                     },
-                    "source_reports": {
+                    "lookback_slots": {
+                      "type": "number"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    },
+                    "estimate": {
+                      "type": "object",
+                      "properties": {
+                        "priority_fee_estimate_micro_lamports": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "recommended_micro_lamports": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "priority_fee_levels_micro_lamports": {
+                          "type": "object"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "const": "micro_lamports_per_compute_unit"
+                        }
+                      }
+                    },
+                    "coverage": {
                       "type": "object"
                     },
                     "evidence_pack": {
                       "type": "object"
                     },
+                    "workflow_continuation": {
+                      "type": "object",
+                      "required": [
+                        "contract",
+                        "posture",
+                        "current_product",
+                        "options",
+                        "stop_conditions"
+                      ],
+                      "properties": {
+                        "contract": {
+                          "type": "string",
+                          "const": "scry_workflow_continuation_v1"
+                        },
+                        "posture": {
+                          "type": "string",
+                          "const": "caller_selects_no_automatic_purchase"
+                        },
+                        "current_product": {
+                          "type": "string"
+                        },
+                        "options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "stop_conditions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "agent_decision_support": {
+                      "type": "object",
+                      "properties": {
+                        "posture": {
+                          "type": "string",
+                          "const": "evidence_only"
+                        },
+                        "confidence": {
+                          "type": "string",
+                          "enum": [
+                            "LOW",
+                            "MID",
+                            "HIGH",
+                            "UNKNOWN"
+                          ]
+                        },
+                        "evidence_summary": {
+                          "type": "string"
+                        },
+                        "decision_options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "escalation_triggers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "spend_rationale": {
+                      "type": "object",
+                      "properties": {
+                        "why_this_cost_is_worth_it": {
+                          "type": "string"
+                        },
+                        "cheaper_alternative": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "more_complete_alternative": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explicit_delta_over_daily_plus_weekly": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
                     "caveat": {
                       "type": "string"
+                    },
+                    "methodology": {
+                      "type": "string",
+                      "const": "scry_priority_fees_live_v1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid address or mint"
+          },
+          "402": {
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
+          }
+        },
+        "x-scry-price": "$0.005",
+        "x-scry-cache-ttl-seconds": 20,
+        "x-marketplace-alias": false,
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005000"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "operationId": "get_solana_priority_fees_live"
+      }
+    },
+    "/x402/wallet/{address}/quick-flag": {
+      "get": {
+        "tags": [
+          "x402-paid",
+          "solana",
+          "wallet-quick-flag",
+          "sub-cent-prefilter",
+          "wallet-prefilter",
+          "single-wallet-screen",
+          "identity-quarantine",
+          "transfer-freshness",
+          "private-routing",
+          "low-cost-agent-sku",
+          "x402-data-broker",
+          "solana-x402-data-marketplace",
+          "wallet-screen",
+          "wallet-risk",
+          "bundler-detection"
+        ],
+        "summary": "Fetch quick evidence flags for a Solana wallet",
+        "description": "Solana wallet risk screen via x402 (quick flag): service/router quarantine, bundler-routing hint, identity when covered, coverage and cached freshness. Low-cost first check before forensics, lineage or PnL. Not a live scan, sanctions check or verdict. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.005. Requires x402 exact payment.",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Solana wallet address"
+            },
+            "example": "DR5vSR5xCTqaejVymJuKRbXg7gztniaJ7hH8148C4q9F"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paid intelligence response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "product",
+                    "address",
+                    "in_db",
+                    "supported",
+                    "quick_flags",
+                    "coverage",
+                    "evidence_pack",
+                    "evidence_pathways",
+                    "workflow_continuation",
+                    "agent_decision_support",
+                    "spend_rationale",
+                    "methodology"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success",
+                        "partial",
+                        "error"
+                      ]
+                    },
+                    "product": {
+                      "type": "string",
+                      "const": "scry_wallet_quick_flag"
+                    },
+                    "as_of": {
+                      "type": "string"
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "confidence_score": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "in_db": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    },
+                    "quick_flags": {
+                      "type": "object"
+                    },
+                    "coverage": {
+                      "type": "object"
+                    },
+                    "caveat": {
+                      "type": "string"
+                    },
+                    "evidence_pack": {
+                      "type": "object"
+                    },
+                    "evidence_pathways": {
+                      "type": "object",
+                      "properties": {
+                        "contract": {
+                          "type": "string",
+                          "const": "scry_evidence_pathways_v1"
+                        },
+                        "posture": {
+                          "type": "string",
+                          "const": "caller_selects"
+                        },
+                        "current_product": {
+                          "type": "string"
+                        },
+                        "next_steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    },
+                    "workflow_continuation": {
+                      "type": "object",
+                      "required": [
+                        "contract",
+                        "posture",
+                        "current_product",
+                        "options",
+                        "stop_conditions"
+                      ],
+                      "properties": {
+                        "contract": {
+                          "type": "string",
+                          "const": "scry_workflow_continuation_v1"
+                        },
+                        "posture": {
+                          "type": "string",
+                          "const": "caller_selects_no_automatic_purchase"
+                        },
+                        "current_product": {
+                          "type": "string"
+                        },
+                        "options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "stop_conditions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
                     },
                     "agent_decision_support": {
                       "type": "object",
@@ -170,7 +523,7 @@
                     },
                     "methodology": {
                       "type": "string",
-                      "const": "scry_agent_product_daily_hot_wallets_v1"
+                      "const": "scry_wallet_quick_flag_v1"
                     }
                   }
                 }
@@ -181,13 +534,710 @@
             "description": "Invalid address or mint"
           },
           "402": {
-            "description": "X-PAYMENT header required"
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
+          }
+        },
+        "x-scry-price": "$0.005",
+        "x-scry-cache-ttl-seconds": 120,
+        "x-marketplace-alias": false,
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.005000"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "operationId": "get_wallet_quick_flag"
+      }
+    },
+    "/x402/wallet/{address}/pnl": {
+      "get": {
+        "tags": [
+          "x402-paid",
+          "solana",
+          "wallet-pnl",
+          "canonical-pnl",
+          "pre-post-balances",
+          "no-estimated-pnl",
+          "validator-native-balance-delta",
+          "profit-and-loss",
+          "wallet-profit",
+          "low-cost-agent-sku",
+          "x402-data-broker",
+          "solana-x402-data-marketplace",
+          "pnl",
+          "wallet-analytics"
+        ],
+        "summary": "Fetch canonical SOL PnL evidence for a wallet",
+        "description": "Solana wallet PnL via x402 from per-transaction validator SOL balance deltas. Cached window only. Null means unknown. Check /x402/coverage/:address?product=pnl for free first. Use require_numeric=true to require a number before payment. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.008. Requires x402 exact payment.",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Solana wallet address"
+            },
+            "example": "DR5vSR5xCTqaejVymJuKRbXg7gztniaJ7hH8148C4q9F"
+          },
+          {
+            "name": "require_numeric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ],
+              "description": "Optional. Set to true to require a finite SOL PnL before payment processing."
+            }
+          },
+          {
+            "name": "max_age_hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8760,
+              "description": "Optional with require_numeric=true. Maximum age of the PnL scan in whole hours."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paid intelligence response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "product",
+                    "address",
+                    "in_db",
+                    "supported",
+                    "pnl",
+                    "coverage",
+                    "evidence_pack",
+                    "agent_decision_support",
+                    "spend_rationale",
+                    "methodology"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success",
+                        "partial",
+                        "error"
+                      ]
+                    },
+                    "product": {
+                      "type": "string",
+                      "const": "scry_wallet_pnl"
+                    },
+                    "as_of": {
+                      "type": "string"
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "confidence_score": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "in_db": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    },
+                    "pnl": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "Cached SOL-window evidence, not USD/token/unrealized or chain-certified lifetime profit. Null is unknown, not zero. Trust fields may be absent when the value is unavailable.",
+                      "properties": {
+                        "trading_pnl_sol": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "sol_pnl_trusted": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "sol_pnl_chain_anchored": {
+                          "type": "boolean",
+                          "description": "Optional; absence is not certification. Currently false where emitted."
+                        },
+                        "sol_pnl_not_applicable": {
+                          "type": "boolean"
+                        },
+                        "sol_pnl_reason": {
+                          "type": "string"
+                        },
+                        "sol_pnl_unverified_value": {
+                          "type": "number",
+                          "description": "Unverified value retained for transparency, not a trusted profit number."
+                        },
+                        "reconciliation": {
+                          "type": "object",
+                          "description": "Internal consistency is not independent chain verification."
+                        },
+                        "trading_trades": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "trading_wr": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "trading_classification": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "net_wealth_delta_sol": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "external_in_sol": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "external_out_sol": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "trading_scanned_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "coverage": {
+                      "type": "object"
+                    },
+                    "caveat": {
+                      "type": "string"
+                    },
+                    "evidence_pack": {
+                      "type": "object"
+                    },
+                    "agent_decision_support": {
+                      "type": "object",
+                      "properties": {
+                        "posture": {
+                          "type": "string",
+                          "const": "evidence_only"
+                        },
+                        "confidence": {
+                          "type": "string",
+                          "enum": [
+                            "LOW",
+                            "MID",
+                            "HIGH",
+                            "UNKNOWN"
+                          ]
+                        },
+                        "evidence_summary": {
+                          "type": "string"
+                        },
+                        "decision_options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "escalation_triggers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "spend_rationale": {
+                      "type": "object",
+                      "properties": {
+                        "why_this_cost_is_worth_it": {
+                          "type": "string"
+                        },
+                        "cheaper_alternative": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "more_complete_alternative": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explicit_delta_over_daily_plus_weekly": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "methodology": {
+                      "type": "string",
+                      "const": "scry_wallet_pnl_v1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid wallet address or numeric PnL purchase condition."
+          },
+          "402": {
+            "description": "Unsigned x402 offer. For a conditional purchase, check the exact condition and resource URL before signing.",
+            "headers": {
+              "Scry-PnL-Condition": {
+                "description": "Returned for require_numeric=true. Confirms numeric or numeric; max_age_hours=N. Availability is checked on the paid request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The result does not meet the requested numeric or freshness condition. Payment was not processed."
+          },
+          "503": {
+            "description": "Scry could not establish whether the result meets the purchase condition. Payment was not processed."
+          }
+        },
+        "x-scry-price": "$0.008",
+        "x-scry-cache-ttl-seconds": 300,
+        "x-marketplace-alias": false,
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.008000"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "operationId": "get_wallet_pnl"
+      }
+    },
+    "/x402/wallet/{address}/lineage": {
+      "get": {
+        "tags": [
+          "x402-paid",
+          "solana",
+          "solana-funding-lineage-api",
+          "funding-lineage",
+          "funding-lineage-api",
+          "upstream-funder",
+          "funder-lookup",
+          "wallet-provenance",
+          "wallet-forensics",
+          "wallet-intelligence",
+          "source-of-funds",
+          "counterparty-review",
+          "x402-data-broker",
+          "solana-x402-data-marketplace",
+          "wallet-lineage",
+          "funding-source",
+          "wallet-risk"
+        ],
+        "summary": "Trace funding lineage for a Solana wallet",
+        "description": "Solana wallet lineage via x402: cached upstream funders by hop depth, SOL amounts, signatures, timestamps, terminal funder and loop detection, with coverage and freshness. Source-of-funds evidence, not complete lifetime history or verified ownership. No verdict. No API keys, no subscriptions; x402 exact payment per request. Search aliases: wallet source of funds solana api; solana funding lineage api; who funded this solana wallet; Solana wallet intelligence; Solana wallet intelligence api; Solana wallet forensics; Solana wallet forensics before deeper dossier; Solana wallet full context. Primary object: single wallet source of funds.\n\nPrice: $0.03. Requires x402 exact payment.",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Solana wallet address"
+            },
+            "example": "DR5vSR5xCTqaejVymJuKRbXg7gztniaJ7hH8148C4q9F"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paid intelligence response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product",
+                    "address",
+                    "lineage_available",
+                    "lineage",
+                    "coverage",
+                    "evidence_pack",
+                    "agent_decision_support",
+                    "spend_rationale",
+                    "methodology"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success",
+                        "partial",
+                        "error"
+                      ]
+                    },
+                    "product": {
+                      "type": "string",
+                      "const": "scry_wallet_lineage"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "in_db": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    },
+                    "lineage_available": {
+                      "type": "boolean"
+                    },
+                    "lineage": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "evidence_contract_version": {
+                      "type": "string",
+                      "const": "scry_lineage_edge_evidence_v2"
+                    },
+                    "depth_reached": {
+                      "type": "number"
+                    },
+                    "terminal_funder": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "loop_detected": {
+                      "type": "boolean"
+                    },
+                    "wallet": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "coverage": {
+                      "type": "object"
+                    },
+                    "source_updated_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "caveat": {
+                      "type": "string"
+                    },
+                    "evidence_pack": {
+                      "type": "object"
+                    },
+                    "agent_decision_support": {
+                      "type": "object",
+                      "properties": {
+                        "posture": {
+                          "type": "string",
+                          "const": "evidence_only"
+                        },
+                        "confidence": {
+                          "type": "string",
+                          "enum": [
+                            "LOW",
+                            "MID",
+                            "HIGH",
+                            "UNKNOWN"
+                          ]
+                        },
+                        "evidence_summary": {
+                          "type": "string"
+                        },
+                        "decision_options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "escalation_triggers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "spend_rationale": {
+                      "type": "object",
+                      "properties": {
+                        "why_this_cost_is_worth_it": {
+                          "type": "string"
+                        },
+                        "cheaper_alternative": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "more_complete_alternative": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explicit_delta_over_daily_plus_weekly": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "methodology": {
+                      "type": "string",
+                      "const": "scry_wallet_lineage_cache_v1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid address or mint"
+          },
+          "402": {
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
+          }
+        },
+        "x-scry-price": "$0.03",
+        "x-scry-cache-ttl-seconds": 3600,
+        "x-marketplace-alias": false,
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.030000"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "operationId": "get_wallet_funding_lineage"
+      }
+    },
+    "/x402/wallet-screen": {
+      "post": {
+        "tags": [
+          "x402-paid",
+          "solana",
+          "wallet-screen",
+          "batch",
+          "cache-only",
+          "wallet-pnl",
+          "batch-screen",
+          "wallet-risk"
+        ],
+        "summary": "Fetch flags and SOL PnL for up to 25 Solana wallets",
+        "description": "Batch Solana wallet screen via x402: cached Quick-Flag + SOL PnL, or null with reason, for 1–25 raw inputs. POST {\"addresses\":[\"<address>\"]}. Per-call price; partial batches cost the same. Coverage/freshness included; missing PnL is unknown. No live refresh. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.10. Requires x402 exact payment.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "x-max-body-bytes": 8192,
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "addresses"
+                ],
+                "properties": {
+                  "addresses": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 25,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+                    },
+                    "description": "1–25 raw Solana addresses; duplicates removed case-sensitively in first-seen order."
+                  }
+                }
+              },
+              "example": {
+                "addresses": [
+                  "HYWo71Wk9PNDe5sBaRKazPnVyGnQDiwgXCFKvgAQ1ENp"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid intelligence response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "product",
+                    "results",
+                    "coverage",
+                    "payment_eligible",
+                    "methodology"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success",
+                        "partial",
+                        "unavailable"
+                      ]
+                    },
+                    "product": {
+                      "type": "string",
+                      "const": "scry_wallet_screen"
+                    },
+                    "results": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 25,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "address",
+                          "status",
+                          "quick_flag",
+                          "pnl"
+                        ],
+                        "properties": {
+                          "address": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "complete",
+                              "partial",
+                              "unavailable"
+                            ]
+                          },
+                          "quick_flag": {
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "pnl": {
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "coverage": {
+                      "type": "object"
+                    },
+                    "payment_eligible": {
+                      "type": "boolean"
+                    },
+                    "requested_count": {
+                      "type": "integer"
+                    },
+                    "result_count": {
+                      "type": "integer"
+                    },
+                    "raw_input_count": {
+                      "type": "integer"
+                    },
+                    "read_limits": {
+                      "type": "object"
+                    },
+                    "caveat": {
+                      "type": "string"
+                    },
+                    "methodology": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid address or mint"
+          },
+          "402": {
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
+          },
+          "413": {
+            "description": "Body exceeds 8 KiB or more than 25 raw addresses; no payment submitted"
+          },
+          "422": {
+            "description": "All cached results unavailable; no payment submitted"
+          },
+          "503": {
+            "description": "Bounded availability check failed; no payment submitted"
           }
         },
         "x-scry-price": "$0.10",
-        "x-scry-cache-ttl-seconds": 900,
+        "x-scry-cache-ttl-seconds": 0,
         "x-marketplace-alias": false,
-        "operationId": "list_solana_hot_wallets_daily",
         "x-payment-info": {
           "price": {
             "mode": "fixed",
@@ -199,182 +1249,8 @@
               "x402": {}
             }
           ]
-        }
-      }
-    },
-    "/x402/solana/persistent-wallets/weekly": {
-      "get": {
-        "tags": [
-          "x402-paid",
-          "solana",
-          "weekly-persistent-wallets",
-          "cohort-7d",
-          "wallet-intelligence",
-          "x402-data-broker",
-          "solana-x402-data-marketplace",
-          "agent-product"
-        ],
-        "summary": "List persistent Solana wallets for weekly review",
-        "description": "Low-cost weekly persistence cohort for agents that need lower-noise recurring wallets before deeper wallet forensics. Includes daily-overlap context, Scry coverage gaps, missing dimensions, and a deeper analysis ladder for caller-defined monitoring and research workflows. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.20. Requires x402 exact payment.",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Paid intelligence response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "product",
-                    "wallet_count",
-                    "wallets",
-                    "evidence_pack",
-                    "agent_decision_support",
-                    "spend_rationale",
-                    "methodology"
-                  ],
-                  "properties": {
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "success",
-                        "partial",
-                        "error"
-                      ]
-                    },
-                    "product": {
-                      "type": "string",
-                      "const": "scry_weekly_persistent_wallets"
-                    },
-                    "as_of": {
-                      "type": "string"
-                    },
-                    "sources": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "confidence_score": {
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 1
-                    },
-                    "generated_at": {
-                      "type": "string"
-                    },
-                    "wallet_count": {
-                      "type": "number"
-                    },
-                    "buyer_job": {
-                      "type": "string"
-                    },
-                    "wallets": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
-                    },
-                    "source_reports": {
-                      "type": "object"
-                    },
-                    "evidence_pack": {
-                      "type": "object"
-                    },
-                    "caveat": {
-                      "type": "string"
-                    },
-                    "agent_decision_support": {
-                      "type": "object",
-                      "properties": {
-                        "posture": {
-                          "type": "string",
-                          "const": "evidence_only"
-                        },
-                        "confidence": {
-                          "type": "string",
-                          "enum": [
-                            "LOW",
-                            "MID",
-                            "HIGH",
-                            "UNKNOWN"
-                          ]
-                        },
-                        "evidence_summary": {
-                          "type": "string"
-                        },
-                        "decision_options": {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          }
-                        },
-                        "escalation_triggers": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "spend_rationale": {
-                      "type": "object",
-                      "properties": {
-                        "why_this_cost_is_worth_it": {
-                          "type": "string"
-                        },
-                        "cheaper_alternative": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "more_complete_alternative": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "explicit_delta_over_daily_plus_weekly": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "methodology": {
-                      "type": "string",
-                      "const": "scry_agent_product_weekly_persistent_wallets_v1"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid address or mint"
-          },
-          "402": {
-            "description": "X-PAYMENT header required"
-          }
         },
-        "x-scry-price": "$0.20",
-        "x-scry-cache-ttl-seconds": 3600,
-        "x-marketplace-alias": false,
-        "operationId": "list_solana_persistent_wallets_weekly",
-        "x-payment-info": {
-          "price": {
-            "mode": "fixed",
-            "currency": "USD",
-            "amount": "0.200000"
-          },
-          "protocols": [
-            {
-              "x402": {}
-            }
-          ]
-        }
+        "operationId": "screen_solana_wallets"
       }
     },
     "/x402/solana/pumpfun-risk-protection": {
@@ -395,10 +1271,14 @@
           "wallet-intelligence",
           "x402-data-broker",
           "solana-x402-data-marketplace",
-          "agent-product"
+          "agent-product",
+          "pump-fun",
+          "rug-check",
+          "rugger-wallets",
+          "serial-deployer"
         ],
         "summary": "Fetch Pump.fun wallet-cohort risk evidence",
-        "description": "Low-cost Pump.fun wallet-cohort screen for agents that need rugger-pattern, serial-deployer, service-router, and suspicious-activity context before deeper review. Returns identity, activity, coverage, and sample evidence for wallet cohorts and deployer sets. Use for cohorts, not one mint, one launch, or one wallet. Evidence only; no verdict. No API keys, no subscriptions; x402 exact payment per request. Search aliases: pumpfun risk protection solana; pumpfun rugger wallet detection; pumpfun serial deployer wallet api; pump.fun rugger wallet detection; pump.fun serial deployer wallets; pumpfun risk wallet cohort; pumpfun wallet cohort risk screen; pumpfun deployer risk screen. Primary object: low cost pumpfun wallet cohort screen.\n\nPrice: $0.05. Requires x402 exact payment.",
+        "description": "Pump.fun wallet cohorts via x402: ranked rug-pattern, serial-deployer and service/router candidates, with identity/activity when covered, coverage and sample evidence. Cross-check creator or buyer wallets; use mint risk for one mint. Evidence only, no verdict. No API keys, no subscriptions; x402 exact payment per request. Search aliases: pumpfun risk protection solana; pumpfun rugger wallet detection; pumpfun serial deployer wallet api; pump.fun rugger wallet detection; pump.fun serial deployer wallets; pumpfun risk wallet cohort; pumpfun wallet cohort risk screen; pumpfun deployer risk screen. Primary object: low cost pumpfun wallet cohort screen.\n\nPrice: $0.05. Requires x402 exact payment.",
         "parameters": [
           {
             "name": "limit",
@@ -410,7 +1290,6 @@
               "maximum": 100,
               "default": 50
             },
-            "description": "Maximum number of cohort rows to return, from 1 through 100.",
             "example": 25
           }
         ],
@@ -558,13 +1437,12 @@
             "description": "Invalid address or mint"
           },
           "402": {
-            "description": "X-PAYMENT header required"
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
           }
         },
         "x-scry-price": "$0.05",
         "x-scry-cache-ttl-seconds": 1800,
         "x-marketplace-alias": false,
-        "operationId": "get_pumpfun_wallet_cohort_risk",
         "x-payment-info": {
           "price": {
             "mode": "fixed",
@@ -576,7 +1454,386 @@
               "x402": {}
             }
           ]
-        }
+        },
+        "operationId": "get_pumpfun_wallet_cohort_risk"
+      }
+    },
+    "/x402/solana/hot-wallets/daily": {
+      "get": {
+        "tags": [
+          "x402-paid",
+          "solana",
+          "daily-hot-wallets",
+          "cohort",
+          "wallet-intelligence",
+          "x402-data-broker",
+          "solana-x402-data-marketplace",
+          "agent-product"
+        ],
+        "summary": "List notable Solana wallets for daily review",
+        "description": "Low-cost daily Solana notable-wallet cohort for autonomous agents. Returns today's ranked cohort shortlist, pre-filtered against known routers, exchanges, services, and vaults. Each wallet includes source-rank context, Scry coverage gaps, cluster tags, missing dimensions, and a credit-aware depth-call plan before single-wallet forensics. Use for daily discovery and routing. Not for one-wallet transaction rows; use Wallet Transfer Tape for that object. No API keys, no subscriptions; x402 exact payment per request. Search aliases: find active solana memecoin trader wallets daily; low cost daily solana wallet shortlist; low cost solana wallet discovery; daily solana hot wallet cohort; today notable solana wallet shortlist; cohort daily wallet cohort; cohort 24h wallet shortlist api; solana wallet candidates for agents. Primary object: low cost daily wallet discovery.\n\nPrice: $0.10. Requires x402 exact payment.",
+        "parameters": [],
+        "requestBody": {
+          "required": false,
+          "description": "Unused. This GET endpoint accepts no request body and no path/query parameters — call the path as-is.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false,
+                "description": "Empty input — no fields accepted or required."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid intelligence response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product",
+                    "wallet_count",
+                    "wallets",
+                    "evidence_pack",
+                    "agent_decision_support",
+                    "spend_rationale",
+                    "methodology"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success",
+                        "partial",
+                        "error"
+                      ]
+                    },
+                    "product": {
+                      "type": "string",
+                      "const": "scry_daily_hot_wallets"
+                    },
+                    "as_of": {
+                      "type": "string"
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "confidence_score": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "generated_at": {
+                      "type": "string"
+                    },
+                    "wallet_count": {
+                      "type": "number"
+                    },
+                    "buyer_job": {
+                      "type": "string"
+                    },
+                    "wallets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "source_reports": {
+                      "type": "object"
+                    },
+                    "evidence_pack": {
+                      "type": "object"
+                    },
+                    "caveat": {
+                      "type": "string"
+                    },
+                    "agent_decision_support": {
+                      "type": "object",
+                      "properties": {
+                        "posture": {
+                          "type": "string",
+                          "const": "evidence_only"
+                        },
+                        "confidence": {
+                          "type": "string",
+                          "enum": [
+                            "LOW",
+                            "MID",
+                            "HIGH",
+                            "UNKNOWN"
+                          ]
+                        },
+                        "evidence_summary": {
+                          "type": "string"
+                        },
+                        "decision_options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "escalation_triggers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "spend_rationale": {
+                      "type": "object",
+                      "properties": {
+                        "why_this_cost_is_worth_it": {
+                          "type": "string"
+                        },
+                        "cheaper_alternative": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "more_complete_alternative": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explicit_delta_over_daily_plus_weekly": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "methodology": {
+                      "type": "string",
+                      "const": "scry_agent_product_daily_hot_wallets_v1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid address or mint"
+          },
+          "402": {
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
+          }
+        },
+        "x-scry-price": "$0.10",
+        "x-scry-cache-ttl-seconds": 900,
+        "x-marketplace-alias": false,
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.100000"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "operationId": "list_solana_hot_wallets_daily"
+      }
+    },
+    "/x402/solana/persistent-wallets/weekly": {
+      "get": {
+        "tags": [
+          "x402-paid",
+          "solana",
+          "weekly-persistent-wallets",
+          "cohort-7d",
+          "wallet-intelligence",
+          "x402-data-broker",
+          "solana-x402-data-marketplace",
+          "agent-product"
+        ],
+        "summary": "List persistent Solana wallets for weekly review",
+        "description": "Low-cost weekly persistence cohort for agents that need lower-noise recurring wallets before deeper wallet forensics. Includes daily-overlap context, Scry coverage gaps, missing dimensions, and a deeper analysis ladder for caller-defined monitoring and research workflows. No API keys, no subscriptions; x402 exact payment per request. Search aliases: cohort 7d persistent solana wallets; low cost weekly solana wallet persistence; find persistent solana memecoin trader wallets weekly; weekly persistent solana wallet cohort; recurring solana wallet shortlist; cohort 7d wallet persistence cohort; cohort 7d wallet persistence api; solana wallet persistence for agents. Primary object: low cost weekly wallet persistence.\n\nPrice: $0.20. Requires x402 exact payment.",
+        "parameters": [],
+        "requestBody": {
+          "required": false,
+          "description": "Unused. This GET endpoint accepts no request body and no path/query parameters — call the path as-is.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false,
+                "description": "Empty input — no fields accepted or required."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paid intelligence response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product",
+                    "wallet_count",
+                    "wallets",
+                    "evidence_pack",
+                    "agent_decision_support",
+                    "spend_rationale",
+                    "methodology"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success",
+                        "partial",
+                        "error"
+                      ]
+                    },
+                    "product": {
+                      "type": "string",
+                      "const": "scry_weekly_persistent_wallets"
+                    },
+                    "as_of": {
+                      "type": "string"
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "confidence_score": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "generated_at": {
+                      "type": "string"
+                    },
+                    "wallet_count": {
+                      "type": "number"
+                    },
+                    "buyer_job": {
+                      "type": "string"
+                    },
+                    "wallets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "source_reports": {
+                      "type": "object"
+                    },
+                    "evidence_pack": {
+                      "type": "object"
+                    },
+                    "caveat": {
+                      "type": "string"
+                    },
+                    "agent_decision_support": {
+                      "type": "object",
+                      "properties": {
+                        "posture": {
+                          "type": "string",
+                          "const": "evidence_only"
+                        },
+                        "confidence": {
+                          "type": "string",
+                          "enum": [
+                            "LOW",
+                            "MID",
+                            "HIGH",
+                            "UNKNOWN"
+                          ]
+                        },
+                        "evidence_summary": {
+                          "type": "string"
+                        },
+                        "decision_options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "escalation_triggers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "spend_rationale": {
+                      "type": "object",
+                      "properties": {
+                        "why_this_cost_is_worth_it": {
+                          "type": "string"
+                        },
+                        "cheaper_alternative": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "more_complete_alternative": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explicit_delta_over_daily_plus_weekly": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "methodology": {
+                      "type": "string",
+                      "const": "scry_agent_product_weekly_persistent_wallets_v1"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid address or mint"
+          },
+          "402": {
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
+          }
+        },
+        "x-scry-price": "$0.20",
+        "x-scry-cache-ttl-seconds": 3600,
+        "x-marketplace-alias": false,
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.200000"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "operationId": "list_solana_persistent_wallets_weekly"
       }
     },
     "/x402/solana/agent-intel-brief": {
@@ -608,8 +1865,22 @@
           "agent-product"
         ],
         "summary": "Fetch a Solana wallet-intelligence routing brief",
-        "description": "Agent orchestrator Solana wallet intelligence brief and low-cost spend-router for autonomous agents deciding which Scry endpoint or onchain depth workflow to request next. Combines 24h/7d wallet context, DB freshness, refresh queue, coverage gaps, product-ladder routing, and next evidence depth in one response. Use when the object is an agent workflow. Not a single-wallet bundler/private-routing check. No API keys, no subscriptions; x402 exact payment per request. Search aliases: agent orchestrator solana wallet intelligence; which scry endpoint should my agent select; solana agent spend router; agent orchestrator solana wallet intelligence api; which scry endpoint should my agent request next; low cost solana agent wallet intelligence router; scry agent orchestrator spend router; solana wallet intelligence spend router. Primary object: agent spend router.\n\nPrice: $0.03. Requires x402 exact payment.",
+        "description": "Low-cost orchestrator brief that combines DB freshness, ranked-cohort HOT wallets (24h) and persistent wallets (7d), coverage gaps, and a product ladder so agents choose the next Scry call. Use for Solana agent intel brief, Solana HOT wallets API / ranked-cohort wallets / ranked-cohort top wallets API routing context, and x402 Solana data broker / marketplace buyer jobs — before buying multiple lower-level wallet endpoints. Not a final dossier; not a trading signal. No API keys, no subscriptions; x402 exact payment per request. Search aliases: agent orchestrator solana wallet intelligence; which scry endpoint should my agent select; solana agent spend router; Solana wallet intelligence; Solana wallet evidence pack; which Scry convert SKU first lineage; agent orchestrator solana wallet intelligence api; which scry endpoint should my agent request next. Primary object: agent spend router.\n\nPrice: $0.03. Requires x402 exact payment.",
         "parameters": [],
+        "requestBody": {
+          "required": false,
+          "description": "Unused. This GET endpoint accepts no request body and no path/query parameters — call the path as-is.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false,
+                "description": "Empty input — no fields accepted or required."
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Paid intelligence response",
@@ -746,13 +2017,12 @@
             "description": "Invalid address or mint"
           },
           "402": {
-            "description": "X-PAYMENT header required"
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
           }
         },
         "x-scry-price": "$0.03",
         "x-scry-cache-ttl-seconds": 900,
         "x-marketplace-alias": false,
-        "operationId": "get_solana_agent_intel_brief",
         "x-payment-info": {
           "price": {
             "mode": "fixed",
@@ -764,415 +2034,8 @@
               "x402": {}
             }
           ]
-        }
-      }
-    },
-    "/x402/wallet/{address}/quick-flag": {
-      "get": {
-        "tags": [
-          "x402-paid",
-          "solana",
-          "wallet-quick-flag",
-          "sub-cent-prefilter",
-          "wallet-prefilter",
-          "bulk-wallet-screen",
-          "identity-quarantine",
-          "transfer-freshness",
-          "private-routing",
-          "low-cost-agent-sku",
-          "x402-data-broker",
-          "solana-x402-data-marketplace"
-        ],
-        "summary": "Fetch quick evidence flags for a Solana wallet",
-        "description": "A $0.001 x402 call — the lowest-price endpoint in this catalog and a practical first target to test a real USDC micropayment end-to-end. Returns service-quarantine status, bundler-routing hint, known identity, coverage status, cached transfer freshness, and stale-vs-DB marker for any Solana wallet. Built for agents bulk-screening before paying for deeper wallet evidence, and for x402 clients that want a working sub-cent settlement test against a live API. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.001. Requires x402 exact payment.",
-        "parameters": [
-          {
-            "name": "address",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "Solana wallet address"
-            },
-            "example": "DR5vSR5xCTqaejVymJuKRbXg7gztniaJ7hH8148C4q9F"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Paid intelligence response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "status",
-                    "product",
-                    "address",
-                    "in_db",
-                    "supported",
-                    "quick_flags",
-                    "coverage",
-                    "evidence_pack",
-                    "evidence_pathways",
-                    "agent_decision_support",
-                    "spend_rationale",
-                    "methodology"
-                  ],
-                  "properties": {
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "success",
-                        "partial",
-                        "error"
-                      ]
-                    },
-                    "product": {
-                      "type": "string",
-                      "const": "scry_wallet_quick_flag"
-                    },
-                    "as_of": {
-                      "type": "string"
-                    },
-                    "sources": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "confidence_score": {
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 1
-                    },
-                    "address": {
-                      "type": "string"
-                    },
-                    "in_db": {
-                      "type": "boolean"
-                    },
-                    "supported": {
-                      "type": "boolean"
-                    },
-                    "quick_flags": {
-                      "type": "object"
-                    },
-                    "coverage": {
-                      "type": "object"
-                    },
-                    "caveat": {
-                      "type": "string"
-                    },
-                    "evidence_pack": {
-                      "type": "object"
-                    },
-                    "evidence_pathways": {
-                      "type": "object",
-                      "properties": {
-                        "contract": {
-                          "type": "string",
-                          "const": "scry_evidence_pathways_v1"
-                        },
-                        "posture": {
-                          "type": "string",
-                          "const": "caller_selects"
-                        },
-                        "current_product": {
-                          "type": "string"
-                        },
-                        "next_steps": {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          }
-                        }
-                      }
-                    },
-                    "agent_decision_support": {
-                      "type": "object",
-                      "properties": {
-                        "posture": {
-                          "type": "string",
-                          "const": "evidence_only"
-                        },
-                        "confidence": {
-                          "type": "string",
-                          "enum": [
-                            "LOW",
-                            "MID",
-                            "HIGH",
-                            "UNKNOWN"
-                          ]
-                        },
-                        "evidence_summary": {
-                          "type": "string"
-                        },
-                        "decision_options": {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          }
-                        },
-                        "escalation_triggers": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "spend_rationale": {
-                      "type": "object",
-                      "properties": {
-                        "why_this_cost_is_worth_it": {
-                          "type": "string"
-                        },
-                        "cheaper_alternative": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "more_complete_alternative": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "explicit_delta_over_daily_plus_weekly": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "methodology": {
-                      "type": "string",
-                      "const": "scry_wallet_quick_flag_v1"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid address or mint"
-          },
-          "402": {
-            "description": "X-PAYMENT header required"
-          }
         },
-        "x-scry-price": "$0.001",
-        "x-scry-cache-ttl-seconds": 120,
-        "x-marketplace-alias": false,
-        "operationId": "get_wallet_quick_flag",
-        "x-payment-info": {
-          "price": {
-            "mode": "fixed",
-            "currency": "USD",
-            "amount": "0.001000"
-          },
-          "protocols": [
-            {
-              "x402": {}
-            }
-          ]
-        }
-      }
-    },
-    "/x402/wallet/{address}/pnl": {
-      "get": {
-        "tags": [
-          "x402-paid",
-          "solana",
-          "wallet-pnl",
-          "canonical-pnl",
-          "pre-post-balances",
-          "no-estimated-pnl",
-          "validator-native-balance-delta",
-          "profit-and-loss",
-          "wallet-profit",
-          "low-cost-agent-sku",
-          "x402-data-broker",
-          "solana-x402-data-marketplace"
-        ],
-        "summary": "Fetch canonical SOL PnL evidence for a wallet",
-        "description": "Per-transaction SOL PnL for one Solana wallet from validator pre/postBalances — never estimated or price-derived (that data source is verified to the lamport). Returns an explicit null + reason when the number is not computable, the wallet is multi-asset, or a large PnL sits on a now-empty wallet (withheld as unverifiable pending the chain-anchored recompute — equally a real winner who withdrew or a flow artifact, NOT judged fake). NOTE: whole-lifetime chain-anchored verification is being hardened — the served number is currently internal-consistency-checked, NOT yet certified against the on-chain lifetime balance delta (sol_pnl_chain_anchored=false). Includes trade count, classification, coverage, and freshness. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.002. Requires x402 exact payment.",
-        "parameters": [
-          {
-            "name": "address",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "Solana wallet address"
-            },
-            "example": "DR5vSR5xCTqaejVymJuKRbXg7gztniaJ7hH8148C4q9F"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Paid intelligence response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "status",
-                    "product",
-                    "address",
-                    "in_db",
-                    "supported",
-                    "pnl",
-                    "coverage",
-                    "evidence_pack",
-                    "agent_decision_support",
-                    "spend_rationale",
-                    "methodology"
-                  ],
-                  "properties": {
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "success",
-                        "partial",
-                        "error"
-                      ]
-                    },
-                    "product": {
-                      "type": "string",
-                      "const": "scry_wallet_pnl"
-                    },
-                    "as_of": {
-                      "type": "string"
-                    },
-                    "sources": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "confidence_score": {
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 1
-                    },
-                    "address": {
-                      "type": "string"
-                    },
-                    "in_db": {
-                      "type": "boolean"
-                    },
-                    "supported": {
-                      "type": "boolean"
-                    },
-                    "pnl": {
-                      "type": [
-                        "object",
-                        "null"
-                      ]
-                    },
-                    "coverage": {
-                      "type": "object"
-                    },
-                    "caveat": {
-                      "type": "string"
-                    },
-                    "evidence_pack": {
-                      "type": "object"
-                    },
-                    "agent_decision_support": {
-                      "type": "object",
-                      "properties": {
-                        "posture": {
-                          "type": "string",
-                          "const": "evidence_only"
-                        },
-                        "confidence": {
-                          "type": "string",
-                          "enum": [
-                            "LOW",
-                            "MID",
-                            "HIGH",
-                            "UNKNOWN"
-                          ]
-                        },
-                        "evidence_summary": {
-                          "type": "string"
-                        },
-                        "decision_options": {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          }
-                        },
-                        "escalation_triggers": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "spend_rationale": {
-                      "type": "object",
-                      "properties": {
-                        "why_this_cost_is_worth_it": {
-                          "type": "string"
-                        },
-                        "cheaper_alternative": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "more_complete_alternative": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "explicit_delta_over_daily_plus_weekly": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "methodology": {
-                      "type": "string",
-                      "const": "scry_wallet_pnl_v1"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid address or mint"
-          },
-          "402": {
-            "description": "X-PAYMENT header required"
-          }
-        },
-        "x-scry-price": "$0.002",
-        "x-scry-cache-ttl-seconds": 300,
-        "x-marketplace-alias": false,
-        "operationId": "get_wallet_pnl",
-        "x-payment-info": {
-          "price": {
-            "mode": "fixed",
-            "currency": "USD",
-            "amount": "0.002000"
-          },
-          "protocols": [
-            {
-              "x402": {}
-            }
-          ]
-        }
+        "operationId": "get_solana_agent_intel_brief"
       }
     },
     "/x402/wallet/{address}/bundler-check": {
@@ -1188,10 +2051,13 @@
           "private-routing-wallet",
           "memecoin",
           "x402-data-broker",
-          "solana-x402-data-marketplace"
+          "solana-x402-data-marketplace",
+          "bundler-check",
+          "private-routing",
+          "wallet-risk"
         ],
         "summary": "Check a Solana wallet for bundler routing evidence",
-        "description": "Is this Solana wallet a bundler? Single-wallet bundler and private-routing evidence check. Detects whether one wallet routes through Jito, Nozomi, BloXroute, ZeroSlot, BlockRazor, NextBlock, Astralane, or onchain Sender. Returns routing-pattern evidence, tip-stack counts, service-quarantine status, and coverage warnings before deeper wallet forensics. Not an agent orchestrator brief. No API keys, no subscriptions; x402 exact payment per request. Search aliases: solana wallet private routing detection; solana wallet bundler detection api; x402 solana bundler check; one cent solana wallet bundler check; low cost solana private routing evidence; jito tip service wallet evidence; solana wallet jito nozomi bloxroute check; solana jito wallet check. Primary object: low cost single wallet precheck.\n\nPrice: $0.01. Requires x402 exact payment.",
+        "description": "Solana bundler check via x402: observed tip/private-routing patterns (e.g. Jito-class), primary service, services observed, SOL tip total, LOW/MID/HIGH/UNKNOWN risk, sample size and coverage. Cached evidence, not proof of bundle membership or common ownership. No API keys, no subscriptions; x402 exact payment per request. Search aliases: solana wallet private routing detection; solana wallet bundler detection api; x402 solana bundler check; one cent solana wallet bundler check; low cost solana private routing evidence; jito tip service wallet evidence; solana wallet jito nozomi bloxroute check; solana jito wallet check. Primary object: low cost single wallet precheck.\n\nPrice: $0.01. Requires x402 exact payment.",
         "parameters": [
           {
             "name": "address",
@@ -1436,13 +2302,12 @@
             "description": "Invalid address or mint"
           },
           "402": {
-            "description": "X-PAYMENT header required"
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
           }
         },
         "x-scry-price": "$0.01",
         "x-scry-cache-ttl-seconds": 14400,
         "x-marketplace-alias": false,
-        "operationId": "get_wallet_bundler_evidence",
         "x-payment-info": {
           "price": {
             "mode": "fixed",
@@ -1454,7 +2319,8 @@
               "x402": {}
             }
           ]
-        }
+        },
+        "operationId": "get_wallet_bundler_evidence"
       }
     },
     "/x402/wallet/{address}/forensics": {
@@ -1490,10 +2356,13 @@
           "memecoin",
           "wallet-research",
           "x402-data-broker",
-          "solana-x402-data-marketplace"
+          "solana-x402-data-marketplace",
+          "wallet-risk",
+          "wallet-cluster",
+          "sniper-detection"
         ],
         "summary": "Fetch a forensic evidence dossier for a Solana wallet",
-        "description": "What is the on-chain forensic profile of this Solana wallet? Single-wallet evidence dossier API for agents that need one wallet in depth. Returns identity and X/Twitter-handle hints when available, service/router/exchange quarantine, funding-source lineage, cached transaction evidence, SOL-flow graph, coordination peers, cluster membership, rug-evidence flags, sniper/MEV/bundler pattern context, current activity, holdings snapshot when covered, coverage confidence, and source freshness timestamps. Use when the object is one Solana wallet. Not for token-launch dossiers, daily wallet cohorts, or transfer-only tapes. Evidence context only; caller owns policy decisions. No API keys or subscriptions; x402 exact payment per request. Search aliases: solana wallet evidence dossier; solana wallet to twitter handle; solana wallet to twitter handle reverse lookup; solana wallet evidence dossier api; full solana wallet evidence dossier; one wallet solana evidence dossier; solana wallet forensic dossier; solana wallet x handle lookup api. Primary object: single wallet dossier.\n\nPrice: $0.05. Requires x402 exact payment.",
+        "description": "Solana wallet forensics via x402: risk level/confidence/explanation, identity/X-handle hints, funding trace, cluster/coordination peers, red flags, sniper/bundler context, SOL flows and holdings when covered. Coverage/freshness included; evidence, no trading verdict. No API keys, no subscriptions; x402 exact payment per request. Search aliases: solana wallet evidence dossier; solana wallet to twitter handle; solana wallet to twitter handle reverse lookup; solana wallet evidence dossier api; full solana wallet evidence dossier; one wallet solana evidence dossier; solana wallet forensic dossier; solana wallet x handle lookup api. Primary object: single wallet dossier.\n\nPrice: $0.05. Requires x402 exact payment.",
         "parameters": [
           {
             "name": "address",
@@ -1885,13 +2754,12 @@
             "description": "Invalid address or mint"
           },
           "402": {
-            "description": "X-PAYMENT header required"
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
           }
         },
         "x-scry-price": "$0.05",
         "x-scry-cache-ttl-seconds": 3600,
         "x-marketplace-alias": false,
-        "operationId": "get_wallet_forensics",
         "x-payment-info": {
           "price": {
             "mode": "fixed",
@@ -1903,218 +2771,8 @@
               "x402": {}
             }
           ]
-        }
-      }
-    },
-    "/x402/wallet/{address}/lineage": {
-      "get": {
-        "tags": [
-          "x402-paid",
-          "solana",
-          "solana-funding-lineage-api",
-          "funding-lineage",
-          "funding-lineage-api",
-          "upstream-funder",
-          "funder-lookup",
-          "wallet-provenance",
-          "wallet-forensics",
-          "wallet-intelligence",
-          "source-of-funds",
-          "counterparty-review",
-          "x402-data-broker",
-          "solana-x402-data-marketplace"
-        ],
-        "summary": "Trace funding lineage for a Solana wallet",
-        "description": "Who funded this Solana wallet, and where did its funds come from? Cache-first funding-lineage evidence API returns known upstream funders, hop depth, source freshness, identity hints, loop detection, and coverage/confidence without forcing a live onchain refresh per request. Built for wallet provenance, source-of-funds review, counterparty review, risk triage, and paid Globe wallet dossiers. No API keys, no subscriptions; x402 exact payment per request. Search aliases: wallet source of funds solana api; solana funding lineage api; who funded this solana wallet; solana wallet funding lineage api; solana wallet lineage api; solana source of funds api; solana wallet provenance api; wallet funder lookup solana. Primary object: single wallet source of funds.\n\nPrice: $0.03. Requires x402 exact payment.",
-        "parameters": [
-          {
-            "name": "address",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "Solana wallet address"
-            },
-            "example": "DR5vSR5xCTqaejVymJuKRbXg7gztniaJ7hH8148C4q9F"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Paid intelligence response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "product",
-                    "address",
-                    "lineage_available",
-                    "lineage",
-                    "coverage",
-                    "evidence_pack",
-                    "agent_decision_support",
-                    "spend_rationale",
-                    "methodology"
-                  ],
-                  "properties": {
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "success",
-                        "partial",
-                        "error"
-                      ]
-                    },
-                    "product": {
-                      "type": "string",
-                      "const": "scry_wallet_lineage"
-                    },
-                    "address": {
-                      "type": "string"
-                    },
-                    "in_db": {
-                      "type": "boolean"
-                    },
-                    "supported": {
-                      "type": "boolean"
-                    },
-                    "lineage_available": {
-                      "type": "boolean"
-                    },
-                    "lineage": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
-                    },
-                    "evidence_contract_version": {
-                      "type": "string",
-                      "const": "scry_lineage_edge_evidence_v2"
-                    },
-                    "depth_reached": {
-                      "type": "number"
-                    },
-                    "terminal_funder": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "loop_detected": {
-                      "type": "boolean"
-                    },
-                    "wallet": {
-                      "type": [
-                        "object",
-                        "null"
-                      ]
-                    },
-                    "coverage": {
-                      "type": "object"
-                    },
-                    "source_updated_at": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "caveat": {
-                      "type": "string"
-                    },
-                    "evidence_pack": {
-                      "type": "object"
-                    },
-                    "agent_decision_support": {
-                      "type": "object",
-                      "properties": {
-                        "posture": {
-                          "type": "string",
-                          "const": "evidence_only"
-                        },
-                        "confidence": {
-                          "type": "string",
-                          "enum": [
-                            "LOW",
-                            "MID",
-                            "HIGH",
-                            "UNKNOWN"
-                          ]
-                        },
-                        "evidence_summary": {
-                          "type": "string"
-                        },
-                        "decision_options": {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          }
-                        },
-                        "escalation_triggers": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "spend_rationale": {
-                      "type": "object",
-                      "properties": {
-                        "why_this_cost_is_worth_it": {
-                          "type": "string"
-                        },
-                        "cheaper_alternative": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "more_complete_alternative": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "explicit_delta_over_daily_plus_weekly": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "methodology": {
-                      "type": "string",
-                      "const": "scry_wallet_lineage_cache_v1"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid address or mint"
-          },
-          "402": {
-            "description": "X-PAYMENT header required"
-          }
         },
-        "x-scry-price": "$0.03",
-        "x-scry-cache-ttl-seconds": 3600,
-        "x-marketplace-alias": false,
-        "operationId": "get_wallet_funding_lineage",
-        "x-payment-info": {
-          "price": {
-            "mode": "fixed",
-            "currency": "USD",
-            "amount": "0.030000"
-          },
-          "protocols": [
-            {
-              "x402": {}
-            }
-          ]
-        }
+        "operationId": "get_wallet_forensics"
       }
     },
     "/x402/wallet/connection": {
@@ -2353,13 +3011,12 @@
             "description": "Invalid address or mint"
           },
           "402": {
-            "description": "X-PAYMENT header required"
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
           }
         },
         "x-scry-price": "$0.04",
         "x-scry-cache-ttl-seconds": 3600,
         "x-marketplace-alias": false,
-        "operationId": "get_wallet_connection",
         "x-payment-info": {
           "price": {
             "mode": "fixed",
@@ -2371,7 +3028,8 @@
               "x402": {}
             }
           ]
-        }
+        },
+        "operationId": "get_wallet_connection"
       }
     },
     "/x402/wallet/{address}/transfer-tape": {
@@ -2667,13 +3325,12 @@
             "description": "Invalid address or mint"
           },
           "402": {
-            "description": "X-PAYMENT header required"
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
           }
         },
         "x-scry-price": "$0.15",
         "x-scry-cache-ttl-seconds": 0,
         "x-marketplace-alias": false,
-        "operationId": "get_wallet_transfer_tape",
         "x-payment-info": {
           "price": {
             "mode": "fixed",
@@ -2685,7 +3342,8 @@
               "x402": {}
             }
           ]
-        }
+        },
+        "operationId": "get_wallet_transfer_tape"
       }
     },
     "/x402/wallet/{address}/launch-window-cluster": {
@@ -2707,7 +3365,7 @@
           "solana-x402-data-marketplace"
         ],
         "summary": "Fetch launch-window cluster evidence for a wallet",
-        "description": "Did this wallet trade inside the token launch window together with related wallets? Returns relationship evidence for one Solana wallet in a launch/high-activity context: its chain-normalized transfer counterparties, private-routing and bundler context, repeat-cluster patterns, identity tags when indexed, and local edge-gap reconciliation. NOTE: this is the wallet's counterparty + cluster evidence, NOT a verified same-block co-execution set. Evidence layer only; no verdict or action instruction. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.05. Requires x402 exact payment.",
+        "description": "Did this wallet trade inside the token launch window together with related wallets? Returns relationship evidence for one Solana wallet in a launch/high-activity context: its chain-normalized transfer counterparties, private-routing and bundler context, repeat-cluster patterns, identity tags when indexed, and local edge-gap reconciliation. NOTE: this is the wallet's counterparty + cluster evidence, NOT a verified same-block co-execution set. Evidence layer only; no verdict or action instruction. No API keys, no subscriptions; x402 exact payment per request. Search aliases: solana launch block cluster; solana launch block cluster x402; same block solana launch wallets; same block solana wallet cluster; solana memecoin launch coordination evidence; bundler routed wallets in launch window; solana launch window cluster api; launch window cluster x402. Primary object: specialized solana evidence call.\n\nPrice: $0.05. Requires x402 exact payment.",
         "parameters": [
           {
             "name": "address",
@@ -3040,13 +3698,12 @@
             "description": "Invalid address or mint"
           },
           "402": {
-            "description": "X-PAYMENT header required"
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
           }
         },
         "x-scry-price": "$0.05",
         "x-scry-cache-ttl-seconds": 0,
         "x-marketplace-alias": false,
-        "operationId": "get_wallet_launch_window_cluster",
         "x-payment-info": {
           "price": {
             "mode": "fixed",
@@ -3058,7 +3715,8 @@
               "x402": {}
             }
           ]
-        }
+        },
+        "operationId": "get_wallet_launch_window_cluster"
       }
     },
     "/x402/wallet/{address}/full-context-pro": {
@@ -3133,6 +3791,7 @@
                     "verification_receipts",
                     "evidence_pack",
                     "evidence_pathways",
+                    "workflow_continuation",
                     "agent_decision_support",
                     "spend_rationale",
                     "methodology"
@@ -3384,6 +4043,41 @@
                         }
                       }
                     },
+                    "workflow_continuation": {
+                      "type": "object",
+                      "required": [
+                        "contract",
+                        "posture",
+                        "current_product",
+                        "options",
+                        "stop_conditions"
+                      ],
+                      "properties": {
+                        "contract": {
+                          "type": "string",
+                          "const": "scry_workflow_continuation_v1"
+                        },
+                        "posture": {
+                          "type": "string",
+                          "const": "caller_selects_no_automatic_purchase"
+                        },
+                        "current_product": {
+                          "type": "string"
+                        },
+                        "options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "stop_conditions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
                     "agent_decision_support": {
                       "type": "object",
                       "properties": {
@@ -3456,13 +4150,12 @@
             "description": "Invalid address or mint"
           },
           "402": {
-            "description": "X-PAYMENT header required"
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
           }
         },
         "x-scry-price": "$0.18",
         "x-scry-cache-ttl-seconds": 0,
         "x-marketplace-alias": false,
-        "operationId": "get_wallet_full_context",
         "x-payment-info": {
           "price": {
             "mode": "fixed",
@@ -3474,247 +4167,8 @@
               "x402": {}
             }
           ]
-        }
-      }
-    },
-    "/x402/network/priority-fees-live": {
-      "get": {
-        "tags": [
-          "x402-paid",
-          "solana",
-          "priority-fees",
-          "priority-fee-estimate",
-          "onchain-priority-fee-api",
-          "transaction-fees",
-          "compute-budget",
-          "jupiter",
-          "raydium",
-          "network-fees",
-          "x402-data-broker",
-          "solana-x402-data-marketplace"
-        ],
-        "summary": "Fetch live Solana priority-fee estimates",
-        "description": "Return live Solana priority-fee estimates from onchain for global, Jupiter, Raydium, or caller-supplied account keys. Includes all fee levels in micro-lamports per compute unit, freshness, coverage, and caller-policy caveats for transaction-building agents that need a low-cost execution-cost snapshot before submit or simulation. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.005. Requires x402 exact payment.",
-        "parameters": [
-          {
-            "name": "preset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "description": "Optional preset: global, jupiter_swap, or raydium_amm. Defaults to global."
-            },
-            "example": "global"
-          },
-          {
-            "name": "account_keys",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "description": "Optional comma-separated Solana account keys. Overrides preset when provided."
-            },
-            "example": "11111111111111111111111111111111"
-          },
-          {
-            "name": "lookback_slots",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "description": "Optional lookback slots for onchain estimate. Clamped to 1-150. Defaults to 50."
-            },
-            "example": 50
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Paid intelligence response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "status",
-                    "product",
-                    "preset",
-                    "supported",
-                    "estimate",
-                    "coverage",
-                    "evidence_pack",
-                    "agent_decision_support",
-                    "spend_rationale",
-                    "methodology"
-                  ],
-                  "properties": {
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "success",
-                        "partial",
-                        "error"
-                      ]
-                    },
-                    "product": {
-                      "type": "string",
-                      "const": "scry_priority_fees_live"
-                    },
-                    "as_of": {
-                      "type": "string"
-                    },
-                    "sources": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "confidence_score": {
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 1
-                    },
-                    "preset": {
-                      "type": "string"
-                    },
-                    "preset_label": {
-                      "type": "string"
-                    },
-                    "account_keys": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "lookback_slots": {
-                      "type": "number"
-                    },
-                    "supported": {
-                      "type": "boolean"
-                    },
-                    "estimate": {
-                      "type": "object",
-                      "properties": {
-                        "priority_fee_estimate_micro_lamports": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "recommended_micro_lamports": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "priority_fee_levels_micro_lamports": {
-                          "type": "object"
-                        },
-                        "unit": {
-                          "type": "string",
-                          "const": "micro_lamports_per_compute_unit"
-                        }
-                      }
-                    },
-                    "coverage": {
-                      "type": "object"
-                    },
-                    "evidence_pack": {
-                      "type": "object"
-                    },
-                    "agent_decision_support": {
-                      "type": "object",
-                      "properties": {
-                        "posture": {
-                          "type": "string",
-                          "const": "evidence_only"
-                        },
-                        "confidence": {
-                          "type": "string",
-                          "enum": [
-                            "LOW",
-                            "MID",
-                            "HIGH",
-                            "UNKNOWN"
-                          ]
-                        },
-                        "evidence_summary": {
-                          "type": "string"
-                        },
-                        "decision_options": {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          }
-                        },
-                        "escalation_triggers": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "spend_rationale": {
-                      "type": "object",
-                      "properties": {
-                        "why_this_cost_is_worth_it": {
-                          "type": "string"
-                        },
-                        "cheaper_alternative": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "more_complete_alternative": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "explicit_delta_over_daily_plus_weekly": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "caveat": {
-                      "type": "string"
-                    },
-                    "methodology": {
-                      "type": "string",
-                      "const": "scry_priority_fees_live_v1"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid address or mint"
-          },
-          "402": {
-            "description": "X-PAYMENT header required"
-          }
         },
-        "x-scry-price": "$0.005",
-        "x-scry-cache-ttl-seconds": 20,
-        "x-marketplace-alias": false,
-        "operationId": "get_solana_priority_fees_live",
-        "x-payment-info": {
-          "price": {
-            "mode": "fixed",
-            "currency": "USD",
-            "amount": "0.005000"
-          },
-          "protocols": [
-            {
-              "x402": {}
-            }
-          ]
-        }
+        "operationId": "get_wallet_full_context"
       }
     },
     "/x402/wallet/watchlist-snapshot": {
@@ -3953,13 +4407,12 @@
             "description": "Invalid address or mint"
           },
           "402": {
-            "description": "X-PAYMENT header required"
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
           }
         },
         "x-scry-price": "$0.05",
         "x-scry-cache-ttl-seconds": 0,
         "x-marketplace-alias": false,
-        "operationId": "get_wallet_watchlist_snapshot",
         "x-payment-info": {
           "price": {
             "mode": "fixed",
@@ -3971,7 +4424,8 @@
               "x402": {}
             }
           ]
-        }
+        },
+        "operationId": "get_wallet_watchlist_snapshot"
       }
     },
     "/x402/pumpfun/launch-dossier": {
@@ -3991,11 +4445,14 @@
           "private-routing",
           "transfer-reconciliation",
           "mint-launch-relationship-evidence",
+          "token-control-map",
+          "launch-slot-token-flows",
+          "wallet-entity-clustering",
           "x402-data-broker",
           "solana-x402-data-marketplace"
         ],
         "summary": "Fetch a Pump.fun mint launch dossier",
-        "description": "[BETA] One Pump.fun or memecoin mint/launch dossier: creator context, launch-window evidence, holder context, private-routing evidence, liquidity context, and checked/unchecked fields. Use when the object is one mint or launch. Evidence only; no verdict. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.30. Requires x402 exact payment.",
+        "description": "[BETA] One Pump.fun or memecoin mint/launch dossier: creator context, launch-window evidence, holder context, private-routing evidence, liquidity context, and a cache-only launch-slot Token Control Map with explicit partial coverage. The Token Control layer reuses the finalized current-supply evidence already requested by mint risk, adds no provider call, and withholds percentages when that slot-bound denominator is unavailable. Current supply is not represented as historical launch-slot supply. Use when the object is one mint or launch. Evidence only; no verdict. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.30. Requires x402 exact payment.",
         "parameters": [
           {
             "name": "mint",
@@ -4023,6 +4480,7 @@
                     "launch_preflight",
                     "creator_context",
                     "launch_window_evidence",
+                    "token_control_map",
                     "coverage",
                     "evidence_pack",
                     "agent_decision_support",
@@ -4085,6 +4543,10 @@
                         "object",
                         "null"
                       ]
+                    },
+                    "token_control_map": {
+                      "type": "object",
+                      "description": "Cache-only launch-slot token-flow and entity-link aggregation. Wallet-scoped cache coverage stays partial unless a mint-complete source is explicitly present. Percentages require finalized slot-bound current-supply evidence reused from mint risk; no additional provider call is made by this layer."
                     },
                     "coverage": {
                       "type": "object"
@@ -4167,13 +4629,12 @@
             "description": "Invalid address or mint"
           },
           "402": {
-            "description": "X-PAYMENT header required"
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
           }
         },
         "x-scry-price": "$0.30",
         "x-scry-cache-ttl-seconds": 900,
         "x-marketplace-alias": false,
-        "operationId": "get_pumpfun_launch_dossier",
         "x-payment-info": {
           "price": {
             "mode": "fixed",
@@ -4185,7 +4646,8 @@
               "x402": {}
             }
           ]
-        }
+        },
+        "operationId": "get_pumpfun_launch_dossier"
       }
     },
     "/x402/mint/{mint}/risk": {
@@ -4215,7 +4677,7 @@
           "solana-x402-data-marketplace"
         ],
         "summary": "Fetch risk evidence for a Solana mint",
-        "description": "[BETA] Low-cost Pump.fun or memecoin mint preflight for autonomous agents. Use when the object is one Solana mint and the caller needs rug-evidence context, holder concentration, creator context, and missing-field coverage before escalating to a launch dossier or wallet forensics. Returns rug-heuristic evidence, holder-concentration proxy, top-holder exit-pressure context, dev-wallet activity, token age, liquidity coverage, creator context, checked/unchecked sources, and missing fields. Evidence only; no verdict. No API keys, no subscriptions; x402 exact payment per request. Search aliases: solana memecoin rug evidence; solana memecoin holder concentration check; solana rug check api; x402 solana mint risk; three cent solana mint risk preflight; solana rug evidence preflight; low cost solana token holder preflight; low cost mint rug preflight. Primary object: low cost single mint preflight.\n\nPrice: $0.03. Requires x402 exact payment.",
+        "description": "Beta one-mint preflight for Pump.fun / memecoin objects: rug-evidence context, holder-concentration proxy when measurable, creator hints, and coverage — no verdict. Use before a Pumpfun launch dossier or creator-wallet forensics when the buyer object is a mint. Complements wallet-intelligence SKUs; does not replace lineage or agent-intel-brief. Explicit beta: escalate when creator/holder context is missing. No API keys, no subscriptions; x402 exact payment per request. Search aliases: x402 solana mint risk; three cent solana mint risk preflight; solana memecoin rug evidence; solana memecoin holder concentration check; solana rug check api; solana rug evidence preflight; low cost solana token holder preflight; low cost mint rug preflight. Primary object: low cost single mint preflight.\n\nPrice: $0.03. Requires x402 exact payment.",
         "parameters": [
           {
             "name": "mint",
@@ -4359,6 +4821,17 @@
                         "top1",
                         null
                       ]
+                    },
+                    "total_supply_raw": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Positive raw integer mint supply, exposed only with finalized slot-bound evidence."
+                    },
+                    "token_supply": {
+                      "type": "object",
+                      "description": "Finalized current mint-supply evidence. This is not a historical launch-slot denominator and adds no request beyond the existing holder-concentration read."
                     },
                     "creator_wallet": {
                       "type": [
@@ -4517,13 +4990,12 @@
             "description": "Invalid address or mint"
           },
           "402": {
-            "description": "X-PAYMENT header required"
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
           }
         },
         "x-scry-price": "$0.03",
         "x-scry-cache-ttl-seconds": 1800,
         "x-marketplace-alias": false,
-        "operationId": "get_mint_risk",
         "x-payment-info": {
           "price": {
             "mode": "fixed",
@@ -4535,7 +5007,117 @@
               "x402": {}
             }
           ]
-        }
+        },
+        "operationId": "get_mint_risk"
+      }
+    },
+    "/x402/deployer-summary": {
+      "get": {
+        "tags": [
+          "x402-paid",
+          "solana",
+          "deployer-summary",
+          "verified-launches",
+          "creator-track-record",
+          "ath-summary",
+          "evidence-only",
+          "x402-data-broker",
+          "deployer-check",
+          "dev-wallet",
+          "launch-history",
+          "token-creator"
+        ],
+        "summary": "Fetch project history for a Solana deployer",
+        "description": "Solana deployer/dev-wallet check via x402: cached provider-reported project history, separately labeled transaction-anchored launches and matched ATH observations, with coverage and quality. No live refresh, wrongdoing label, identity claim or trading verdict. No API keys, no subscriptions; x402 exact payment per request.\n\nPrice: $0.39. Requires x402 exact payment.",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Solana wallet address"
+            },
+            "example": "DR5vSR5xCTqaejVymJuKRbXg7gztniaJ7hH8148C4q9F"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paid intelligence response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "product",
+                    "address",
+                    "deployer_track_record",
+                    "verified_launch_track_record",
+                    "coverage",
+                    "boundaries",
+                    "methodology"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success",
+                        "partial",
+                        "error"
+                      ]
+                    },
+                    "product": {
+                      "type": "string",
+                      "const": "scry_deployer_summary"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "deployer_track_record": {
+                      "type": "object"
+                    },
+                    "verified_launch_track_record": {
+                      "type": "object"
+                    },
+                    "coverage": {
+                      "type": "object"
+                    },
+                    "boundaries": {
+                      "type": "object"
+                    },
+                    "methodology": {
+                      "type": "string",
+                      "const": "scry_deployer_summary_v2_verified_launch_join"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid address or mint"
+          },
+          "402": {
+            "description": "x402 v2 PAYMENT-SIGNATURE header required"
+          }
+        },
+        "x-scry-price": "$0.39",
+        "x-scry-cache-ttl-seconds": 3600,
+        "x-marketplace-alias": false,
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.390000"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "operationId": "get_deployer_summary"
       }
     }
   }
