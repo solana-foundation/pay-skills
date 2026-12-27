@@ -158,6 +158,84 @@
         "security": [],
         "summary": "Register an external receipt: provider attested (provider secret, fee on the provider account) or externally reported (0.002 USDC fee via x402 on Base, Solana, Polygon, or Arbitrum mainnet, or in HBAR or Hedera USDC via /v1/receipts/register-hedera)",
         "description": "For source externally_reported, a request without a PAYMENT-SIGNATURE header returns 402 with an x402 challenge for the 0.002 USDC registration fee naming four payment options: 2000 atomic USDC on Base mainnet (payTo 0x4DB3e318FC3B2fFf4e148839Be876bCF2aD62282), 2000 atomic USDC on Solana mainnet (payTo 58zDrNZoCnS3yS7xKqE2oYbkQ7x9sp2QbikT7bYxnkfx), 2000 atomic USDC on Polygon mainnet (payTo 0x4DB3e318FC3B2fFf4e148839Be876bCF2aD62282), and 2000 atomic USDC on Arbitrum mainnet (payTo 0x4DB3e318FC3B2fFf4e148839Be876bCF2aD62282); pay on any of these rails and resubmit the same request with the header to register. The fee can also be paid in HBAR or USDC on Hedera mainnet via POST /v1/receipts/register-hedera. Resubmitting the same provider and job ID returns the original receipt.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "wallet",
+                  "provider_job_id",
+                  "gpu_class",
+                  "billed_seconds",
+                  "price_usdc",
+                  "job_spec_hash",
+                  "result_hash"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "provider_attested",
+                      "externally_reported"
+                    ],
+                    "default": "externally_reported",
+                    "description": "provider_attested requires the provider secret in the x-miak-provider-secret header and a provider_id, and its fee is charged to the provider account; externally_reported pays the 0.002 USDC fee with the request."
+                  },
+                  "provider_id": {
+                    "type": "string",
+                    "description": "Provider identifier. Required for provider_attested; defaults to external for externally_reported."
+                  },
+                  "provider_job_id": {
+                    "type": "string",
+                    "description": "The provider own job identifier. Registration is idempotent per source, provider, and this ID."
+                  },
+                  "wallet": {
+                    "type": "string",
+                    "description": "Buyer identifier the receipt is issued to (wallet address or account id)."
+                  },
+                  "gpu_class": {
+                    "type": "string",
+                    "enum": [
+                      "rtx-3090",
+                      "rtx-4090",
+                      "a100-80gb",
+                      "h100"
+                    ]
+                  },
+                  "billed_seconds": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "price_usdc": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "job_spec_hash": {
+                    "type": "string",
+                    "description": "SHA-256 hex (64 hex characters) of the job spec."
+                  },
+                  "result_hash": {
+                    "type": "string",
+                    "description": "SHA-256 hex (64 hex characters) of the job result."
+                  }
+                }
+              },
+              "example": {
+                "source": "externally_reported",
+                "provider_id": "example-provider",
+                "provider_job_id": "job-123",
+                "wallet": "0x0000000000000000000000000000000000000000",
+                "gpu_class": "rtx-4090",
+                "billed_seconds": 600,
+                "price_usdc": 0.5,
+                "job_spec_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "result_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Receipt created or returned as duplicate"
@@ -165,6 +243,19 @@
           "402": {
             "description": "x402 payment required: the registration fee challenge"
           }
+        },
+        "x-payment-info": {
+          "price": {
+            "mode": "dynamic",
+            "currency": "USD",
+            "min": "0.002",
+            "max": "0.002"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
         }
       }
     },
@@ -173,6 +264,96 @@
         "security": [],
         "summary": "Register an external receipt paying the 0.002 USDC fee in HBAR or USDC on Hedera mainnet: challenge, then payment_tx_id",
         "description": "For source externally_reported. Send the registration body with fee_rail hedera-hbar or hedera-usdc and no payment_tx_id to receive the payment challenge: the Miak account (0.0.10985418), the exact amount (tinybar at the current indicative rate for HBAR; 2000 atomic units of USDC token 0.0.456858 for hedera-usdc), and the memo derived from the provider and provider job ID. Transfer the fee with that memo, then resubmit with payment_tx_id set to the Hedera transaction ID. The payment is verified against the mirror node (amount, recipient, memo, success, no reuse) before the receipt is created.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "wallet",
+                  "provider_job_id",
+                  "gpu_class",
+                  "billed_seconds",
+                  "price_usdc",
+                  "job_spec_hash",
+                  "result_hash"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "provider_attested",
+                      "externally_reported"
+                    ],
+                    "default": "externally_reported",
+                    "description": "provider_attested requires the provider secret in the x-miak-provider-secret header and a provider_id, and its fee is charged to the provider account; externally_reported pays the 0.002 USDC fee with the request."
+                  },
+                  "provider_id": {
+                    "type": "string",
+                    "description": "Provider identifier. Required for provider_attested; defaults to external for externally_reported."
+                  },
+                  "provider_job_id": {
+                    "type": "string",
+                    "description": "The provider own job identifier. Registration is idempotent per source, provider, and this ID."
+                  },
+                  "wallet": {
+                    "type": "string",
+                    "description": "Buyer identifier the receipt is issued to (wallet address or account id)."
+                  },
+                  "gpu_class": {
+                    "type": "string",
+                    "enum": [
+                      "rtx-3090",
+                      "rtx-4090",
+                      "a100-80gb",
+                      "h100"
+                    ]
+                  },
+                  "billed_seconds": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "price_usdc": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "job_spec_hash": {
+                    "type": "string",
+                    "description": "SHA-256 hex (64 hex characters) of the job spec."
+                  },
+                  "result_hash": {
+                    "type": "string",
+                    "description": "SHA-256 hex (64 hex characters) of the job result."
+                  },
+                  "fee_rail": {
+                    "type": "string",
+                    "enum": [
+                      "hedera-hbar",
+                      "hedera-usdc"
+                    ],
+                    "description": "Which Hedera asset pays the fee. Send without payment_tx_id first to receive the challenge (account, amount, memo)."
+                  },
+                  "payment_tx_id": {
+                    "type": "string",
+                    "description": "Hedera transaction ID of the fee transfer carrying the challenge memo; verified against the mirror node before the receipt is created."
+                  }
+                }
+              },
+              "example": {
+                "source": "externally_reported",
+                "provider_id": "example-provider",
+                "provider_job_id": "job-123",
+                "wallet": "0x0000000000000000000000000000000000000000",
+                "gpu_class": "rtx-4090",
+                "billed_seconds": 600,
+                "price_usdc": 0.5,
+                "job_spec_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "result_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Receipt created or returned as duplicate"
@@ -200,6 +381,42 @@
         "responses": {
           "200": {
             "description": "Receipt"
+          }
+        }
+      }
+    },
+    "/v1/corrections": {
+      "get": {
+        "security": [],
+        "summary": "List correction records",
+        "description": "A receipt is never edited after issuance. Corrections are separate public records that name the receipt they amend and state the corrected value (receipt spec section 8); this lists them.",
+        "responses": {
+          "200": {
+            "description": "Correction records"
+          }
+        }
+      }
+    },
+    "/v1/corrections/{correction_id}": {
+      "get": {
+        "security": [],
+        "summary": "One correction record",
+        "parameters": [
+          {
+            "name": "correction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correction record"
+          },
+          "404": {
+            "description": "No such correction"
           }
         }
       }
