@@ -30,7 +30,7 @@ One response shape, five terminal states — branch on `state`:
 - `payment_required` — the source page itself returned HTTP 402; its x402 quote is returned in `payment`.
 - `unreachable` — policy block, HTTP error, or timeout (with a `reason`).
 
-The gateway returns HTTP 200 for `answered` and 422, with the full result body, for every other state. What a 422 costs depends on the payment scheme: x402 `upto` refunds it in full, while x402 `exact` and MPP settle before the request runs and charge either way. Every response carries a `receipt` with `raw_tokens_at_source` vs `tokens_delivered`, and the reduction %.
+The gateway returns HTTP 200 for `answered` and 422, with the full result body, for every other state. Pay-per-request payments (x402 `exact` and MPP) settle before the request runs, so a 422 is charged too. Prepaid keys only spend a credit on `answered`. Every response carries a `receipt` with `raw_tokens_at_source` vs `tokens_delivered`, and the reduction %.
 
 Compliance is unconditional: `robots.txt` and no-AI signals (`X-Robots-Tag: noai`, `Content-Signals: ai-input=no`) are always honored, and a disallowed target returns `unreachable(policy)` without being fetched or cached.
 
@@ -40,14 +40,14 @@ POST `/api/v1/answer-keys` with one $5.00 x402 payment and get back a `bvag_` Be
 
 ## x402 payment flow
 
-1. POST to the endpoint with no payment — the gateway answers `HTTP 402` with x402 (`exact`, `upto`) and MPP payment requirements (USDC, USDT or CASH on Solana mainnet).
+1. POST to the endpoint with no payment — the gateway answers `HTTP 402` with x402 (`exact`) and MPP payment requirements (USDC, USDT or CASH on Solana mainnet).
 2. Your wallet signs the payment and retries the same request with the payment proof attached.
-3. The gateway verifies on-chain and returns the result. An incomplete scan returns `502` and an unanswered question returns `422`; pay with x402 `upto` to be refunded in those cases.
+3. The gateway verifies on-chain and returns the result. An incomplete scan returns `502` and an unanswered question returns `422`. The payment has already settled in both cases.
 
 ## Spend-aware usage
 
 - One scan covers all 58 checks across all 5 levels — no need to call repeatedly for the same URL. Re-scan only after you've shipped fixes.
-- To avoid paying for misses, use x402 `upto` or a prepaid key. Both charge only for `answered`.
+- To avoid paying for unanswered questions, use a prepaid key. It only spends a credit on `answered`.
 - A two-layer cache (distilled-page snapshots + per-question answers) serves repeated questions at near-zero cost; identical questions against the same URL are cheap to retry.
 - Buying the $5.00 prepaid key halves the per-answer price ($0.005 vs $0.01) — worth it beyond ~500 questions.
 - Humans scan and ask free in the browser at `https://botvisibility.com` (five scans and five answered questions per day) and via the MCP server at `/api/mcp`. The paid endpoints here are for agents that need unmetered, programmatic volume.
