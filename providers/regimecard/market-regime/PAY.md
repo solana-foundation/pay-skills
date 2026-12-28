@@ -1,8 +1,8 @@
 ---
 name: market-regime
 title: "Regime Card"
-description: "US market regime and risk-on / risk-off readings: a live reading from 0 to 100, five regimes, a stress gate, stock and crypto returns by market regime for one symbol, a watchlist or an equal-weight portfolio, sectors by regime, the S&P 500 scorecard and post-earnings drift."
-use_case: "Use when an agent needs a market regime, market sentiment or market risk check, a stress check before a trade, sector rotation context, S&P 500 base rates by regime, a stock lookup, a watchlist scan or a portfolio's past returns by market regime, or a post-earnings drift scan."
+description: "US market regime and risk-on / risk-off readings: a live 0 to 100 reading, five regimes, a stress gate, stock and crypto returns by market regime for a symbol, watchlist or portfolio, sectors by regime, an S&P 500 scorecard and post-earnings drift."
+use_case: "Use when an agent needs a market regime, sentiment or risk check, a stress check before a trade, sector rotation context, S&P 500 base rates, a stock lookup, a watchlist scan, a portfolio's past returns by market regime, or a post-earnings drift scan."
 category: finance
 service_url: https://agent.regimecard.com
 openapi:
