@@ -1,0 +1,279 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hero Solana Token Rankings",
+    "version": "v1",
+    "description": "Hero Graph ranks Solana tokens by trailing 24-hour visible USD volume, highest first. Ties use anchored spot liquidity in USD descending, with missing values last, then mint address ascending. Each response is a JSON array in rank order. The free sample and full export share a snapshot, which can change between requests."
+  },
+  "servers": [
+    {
+      "url": "https://x402-proxy.hero.io"
+    }
+  ],
+  "paths": {
+    "/v1/tokens/sample": {
+      "get": {
+        "operationId": "get_token_sample_v1_tokens_sample_get",
+        "summary": "Get the first 100 tokens from the Solana token ranking",
+        "description": "Preview up to 100 tokens without a wallet. Send no query parameters or request body. Each IP address can request 30 samples per minute.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "First 100 rows of the snapshot, or the entire ranking if shorter.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Public response with a max-age of up to 60 seconds, capped by remaining snapshot freshness.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Encoding": {
+                "description": "Present when the response uses gzip compression.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "items": {
+                    "$ref": "#/components/schemas/TokenResponseSchema"
+                  }
+                },
+                "example": [
+                  {
+                    "mint": "11111111111111111111111111111112",
+                    "tokenName": "Example Token",
+                    "tokenSymbol": "EXM",
+                    "priceUsd": 0.42,
+                    "fairVolume24hUsd": 8200.5,
+                    "volume24hUsd": 9100
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Query parameters and request bodies are unsupported."
+          },
+          "406": {
+            "description": "Neither uncompressed JSON nor gzip is acceptable."
+          },
+          "429": {
+            "description": "The per-IP request limit was exceeded.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "431": {
+            "description": "Request headers are too large."
+          },
+          "503": {
+            "description": "No fresh ranking is available."
+          }
+        }
+      }
+    },
+    "/v1/tokens/top": {
+      "get": {
+        "operationId": "get_token_top_v1_tokens_top_get",
+        "summary": "Purchase the full Solana token ranking",
+        "description": "Get up to 10,000 tokens for 0.10 USDC via x402 v2 on Solana mainnet. Send no query parameters or request body. Request an offer first, then authorize the exact payment with the supplied memo. Each IP address can make 60 unsigned and 20 signed requests per minute.",
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.10"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        },
+        "parameters": [
+          {
+            "name": "PAYMENT-SIGNATURE",
+            "in": "header",
+            "required": false,
+            "description": "Base64-encoded x402 v2 payment payload. Omit on the initial request and include on the authorized retry.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full ranking as a JSON array, with the payment receipt in the response headers.",
+            "headers": {
+              "PAYMENT-RESPONSE": {
+                "description": "Base64-encoded x402 v2 settlement receipt.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "Private response with no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Encoding": {
+                "description": "Present when the response uses gzip compression.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 10000,
+                  "items": {
+                    "$ref": "#/components/schemas/TokenResponseSchema"
+                  }
+                },
+                "example": [
+                  {
+                    "mint": "11111111111111111111111111111112",
+                    "tokenName": "Example Token",
+                    "tokenSymbol": "EXM",
+                    "priceUsd": 0.42,
+                    "fairVolume24hUsd": 8200.5,
+                    "volume24hUsd": 9100
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Query parameters, request bodies and duplicate payment signatures are unsupported."
+          },
+          "402": {
+            "description": "Payment is required or the submitted authorization was refused.",
+            "headers": {
+              "PAYMENT-REQUIRED": {
+                "description": "Base64-encoded x402 v2 offer returned to an unsigned request. The offer expires after 120 seconds.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "PAYMENT-RESPONSE": {
+                "description": "Base64-encoded x402 v2 failure receipt when settlement is explicitly refused.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "406": {
+            "description": "Neither uncompressed JSON nor gzip is acceptable."
+          },
+          "409": {
+            "description": "Duplicate or conflicting payment. Use wallet recovery for an existing purchase."
+          },
+          "429": {
+            "description": "The per-IP request limit was exceeded.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "431": {
+            "description": "Request headers are too large."
+          },
+          "503": {
+            "description": "The ranking or payment service is unavailable, or payment is unconfirmed. Do not initiate another payment automatically.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "TokenResponseSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mint": {
+            "type": "string",
+            "description": "Solana mint address. Use the mint as the token identifier."
+          },
+          "tokenName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current display name, or null if unavailable."
+          },
+          "tokenSymbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current display symbol, or null if unavailable. Symbols can repeat across mints."
+          },
+          "priceUsd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest fair price in USD per display unit, adjusted for Token-2022 UI multipliers. Null if no price qualifies."
+          },
+          "fairVolume24hUsd": {
+            "type": "number",
+            "description": "Quality-weighted USD volume that contributed to fair pricing over the trailing 24 hours. Graph may discount or exclude activity counted in volume24hUsd."
+          },
+          "volume24hUsd": {
+            "type": "number",
+            "description": "Visible USD volume summed over retained one-minute candles in the trailing 24 hours. This field determines the ranking, highest first."
+          }
+        },
+        "required": [
+          "mint",
+          "tokenName",
+          "tokenSymbol",
+          "priceUsd",
+          "fairVolume24hUsd",
+          "volume24hUsd"
+        ]
+      }
+    }
+  }
+}
