@@ -30,7 +30,7 @@ Solana wallet and LP analytics (`/wallet/parsed-events/scan`,
 equity and tokenized stock spreads (`/spcx`, `/equity`), and chat
 (`/chat/completions`).
 
-Listed prices are fixed per call in USD and range from $0.001 to $0.08.
+Most listed prices are fixed per call in USD and range from $0.001 to $0.08. POST /chat/completions is metered dynamically with a $0.004 minimum, based on the selected model token rates and max_tokens budget, and the 402 response returns the exact charge.
 
 ## Spend-aware usage
 
