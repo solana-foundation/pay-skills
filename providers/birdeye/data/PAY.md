@@ -1,25 +1,22 @@
 ---
 name: data
 title: "Birdeye Data"
-description: "Pay-per-request DeFi market data, token analytics, and wallet intelligence across Solana and 15+ chains. Covers token prices, OHLCV charts, holder distribution, smart money flows, meme signals, trade history, and security scores without API keys."
-use_case: "Use for fetching token prices, OHLCV charts, holder distribution, top trader rankings, smart money flows, token security assessments, meme token signals, new token listings, and trade history on Solana and multi-chain DeFi."
+description: "Pay-per-request onchain market data, token analytics, and wallet intelligence. Covers token prices, OHLCV, liquidity, trades, holders, smart money, meme tokens, token security, and wallet PnL across Solana and major EVM chains, with no API key."
+use_case: "Use for fetching token prices, OHLCV candles, liquidity history, holder distribution, top traders, first buyers, smart money tokens, token security checks, meme token lists, new listings, trade history, and wallet PnL or balances."
 category: finance
 service_url: https://public-api.birdeye.so
 openapi:
   path: openapi.json
 ---
 
-Birdeye DeFi market data, token analytics, and wallet intelligence via x402 payments. Covers 47 endpoints across price feeds, OHLCV charts, holder analytics, smart money flows, meme token signals, trade history, and token security — all without API keys.
+Birdeye Data serves onchain market data, token analytics, and wallet intelligence over x402. It covers price feeds, OHLCV, liquidity, holders, smart money, meme tokens, trade history, token security, and wallet PnL without an API key.
 
-Pricing is variable and charged in compute units (CUs); most single-token lookups cost $0.001–$0.01 per request. WebSocket streams require a standard Birdeye API key and are not available via x402.
-
-x402 USDC payment accepted on Solana mainnet.
+Every request costs a flat $0.003, batch endpoints included. Payment is in USDC on Solana mainnet. WebSocket streams need a standard Birdeye Data API key and are not available over x402.
 
 ## Spend-aware usage
 
-- Use `/x402/defi/price` for the cheapest single-token price lookup when that is all that is needed.
-- Use `/x402/defi/token_overview` for a full token snapshot (price, volume, liquidity, metadata, security) in one call instead of chaining multiple endpoints.
-- Use `/x402/defi/v3/token/meta-data/single` when only name, symbol, and decimals are needed — cheaper than the full overview.
-- Use `/x402/defi/v3/search` to resolve an unknown token name or symbol to a mint address before calling single-token endpoints.
-- Use `/x402/defi/v3/price/stats/single` to get 1h/4h/24h/7d price changes in one call instead of querying historical price separately.
-- Prefer list and trending endpoints (`/x402/defi/token_trending`, `/x402/defi/v2/tokens/new_listing`) for discovery; switch to direct address lookups once the mint is known.
+- Use batch endpoints such as `/x402/defi/multi_price` for several tokens. One batch call costs the same as one single-token call.
+- Use `/x402/defi/token_overview` for a full token snapshot in one call instead of chaining price, volume, and metadata calls.
+- Use `/x402/defi/v3/search` to resolve an unknown name or symbol to an address before calling token endpoints.
+- Use `/x402/defi/v3/price/stats/single` for price changes over several timeframes instead of repeated historical price calls.
+- Use `/x402/defi/token_trending` and `/x402/defi/v2/tokens/new_listing` for discovery, then switch to direct lookups once the address is known.
