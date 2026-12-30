@@ -234,8 +234,8 @@
                 "properties": {
                   "resume_text": {
                     "type": "string",
-                    "maxLength": 30000,
-                    "description": "Full resume text to score"
+                    "maxLength": 16000,
+                    "description": "Full resume text to score. resume_text plus job_description must be at most 16000 bytes as JSON (UTF-8)."
                   },
                   "format": {
                     "type": "string",
@@ -249,6 +249,12 @@
                   "job_description": {
                     "type": "string",
                     "maxLength": 6000
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 10000,
+                    "maximum": 60000,
+                    "description": "Optional judge-call abort budget in ms (default 60000)."
                   }
                 }
               }
@@ -274,7 +280,8 @@
                   "required": [
                     "scores",
                     "total",
-                    "findings"
+                    "findings",
+                    "model"
                   ],
                   "properties": {
                     "scores": {
@@ -343,6 +350,18 @@
                           },
                           "action": {
                             "type": "string"
+                          },
+                          "probability": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Raw, unrounded model score. Present only on model-scored findings (impact_quantified, executive_framing, jd_aligned)."
+                          },
+                          "threshold": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Cutoff behind pass: a probability at or above it passes. Present only on model-scored findings."
                           }
                         }
                       }
@@ -364,6 +383,36 @@
                           }
                         }
                       }
+                    },
+                    "technical_depth": {
+                      "type": "object",
+                      "description": "Model-scored engineering depth. Omitted when the model did not score it; never counted in total.",
+                      "required": [
+                        "score",
+                        "level",
+                        "confidence"
+                      ],
+                      "properties": {
+                        "score": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "level": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 5
+                        },
+                        "confidence": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      }
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model that scored the resume."
                     }
                   }
                 },
@@ -380,9 +429,12 @@
                       "check": "executive_framing",
                       "pass": false,
                       "detail": "No executive framing detected.",
-                      "action": "Lead with scope and outcome."
+                      "action": "Lead with scope and outcome.",
+                      "probability": 0.31,
+                      "threshold": 0.5
                     }
-                  ]
+                  ],
+                  "model": "clef-2"
                 }
               }
             }
@@ -428,6 +480,34 @@
           },
           "409": {
             "description": "Replay blocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Upstream probe failed (no charge applied)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unpaid model run limit reached; retry after Retry-After seconds (no charge applied)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1299,7 +1379,7 @@
         "operationId": "judgeTypedDecisions",
         "summary": "Score typed decision questions",
         "security": [],
-        "description": "Typed judging: the Clef model answers your noul, choice, or score questions about JSON state; returns calibrated answers, a settlement receipt, and an Ed25519-signed attestation (JWKS: /.well-known/jwks.json).",
+        "description": "Typed judging: the Clef model answers your noul, choice, or score questions about JSON state with probabilities; choose your own threshold. Returns a settlement receipt and an optional Ed25519-signed attestation (JWKS: /.well-known/jwks.json).",
         "x-payment-info": {
           "protocols": [
             {
@@ -1324,7 +1404,7 @@
                 ],
                 "properties": {
                   "state": {
-                    "description": "Application state the questions judge: a JSON string, object, or array. Payload cap 256 KiB UTF-8; oversized text state is truncated to the model's 64k-token context rather than rejected.",
+                    "description": "Application state the questions judge: a JSON string, object, or array. {state, questions} must be at most 16000 bytes as JSON (UTF-8); larger requests are rejected.",
                     "oneOf": [
                       {
                         "type": "string"
@@ -1339,7 +1419,7 @@
                   },
                   "questions": {
                     "type": "object",
-                    "description": "Map of answer name to question spec: {type: noul|choice|score, instructions, criteria?}. 1 to 25 questions; choice criteria up to 255 options; score criteria 2 to 10 ordered levels.",
+                    "description": "Map of answer name to question spec: {type: noul|choice|score, instructions, criteria?}. 1 to 25 questions; choice criteria up to 255 options; score criteria 2 to 10 ordered levels; at most 255 options and levels in total. Names must not contain \"/\". Malformed requests answer 400.",
                     "additionalProperties": {
                       "type": "object",
                       "required": [
@@ -1359,15 +1439,26 @@
                           "description": "Narrow, self-contained, predicate-positive question text."
                         },
                         "criteria": {
-                          "description": "choice: {option: description|null}; score: ordered level descriptions (2-10); omit for noul."
+                          "description": "choice: {option: description|null}; score: ordered level descriptions (2-10); noul accepts null or optional {true: description, false: description}."
                         }
                       }
                     }
                   },
                   "timeout_ms": {
                     "type": "number",
+                    "minimum": 10000,
                     "maximum": 60000,
-                    "description": "Optional per-request timeout cap in ms (max 60000). The upstream model call is aborted at 4 s regardless."
+                    "description": "Optional per-request timeout cap in ms; the upstream call is aborted at the effective cap (default 60000; values under 10000 or over 60000 are rejected)."
+                  },
+                  "model": {
+                    "type": "string",
+                    "enum": [
+                      "clef",
+                      "clef-2",
+                      "clef-flash"
+                    ],
+                    "default": "clef-2",
+                    "description": "Optional Clef variant selector; defaults to clef-2."
                   }
                 }
               }
@@ -1398,15 +1489,23 @@
                   "properties": {
                     "answers": {
                       "type": "object",
-                      "description": "Map of question name to typed answer. noul: {noul: probability} only. choice: {option, probabilities, confidence}. score: {score, probabilities, confidence}.",
+                      "description": "Map of question name to typed answer. noul: {noul: probability} only. choice: {type, choice, probabilities, confidence}. score: {type, score, confidence, legend, probabilities}.",
                       "additionalProperties": {
                         "type": "object",
                         "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "choice",
+                              "score"
+                            ],
+                            "description": "Answer type on choice and score answers."
+                          },
                           "noul": {
                             "type": "number",
-                            "description": "noul answers: calibrated probability (0-1); the only field on a noul answer."
+                            "description": "noul answers: probability (0-1), choose your own threshold; the only field on a noul answer."
                           },
-                          "option": {
+                          "choice": {
                             "type": "string",
                             "description": "choice answers: the chosen option name."
                           },
@@ -1416,18 +1515,22 @@
                           },
                           "score": {
                             "type": "number",
-                            "description": "score answers: the chosen ordered level (1-based)."
+                            "description": "score answers: probability-weighted level index, 0-based; can be fractional."
+                          },
+                          "legend": {
+                            "type": "object",
+                            "description": "score answers: level labels keyed by level index."
                           },
                           "confidence": {
                             "type": "number",
-                            "description": "choice and score answers: calibrated confidence (0-1)."
+                            "description": "choice and score answers: derived from the probabilities (0-1)."
                           }
                         }
                       }
                     },
                     "model": {
                       "type": "string",
-                      "description": "Producing model id (clef in v1); pin it when re-running a receipt for verification."
+                      "description": "Producing model id (default clef-2)."
                     },
                     "usage": {
                       "type": "object",
@@ -1442,7 +1545,7 @@
                       "properties": {
                         "hash": {
                           "type": "string",
-                          "description": "sha256- prefixed SHA-256 over the RFC 8785 canonicalization of {state, questions}; recompute it to verify a published judgment."
+                          "description": "sha256- prefixed SHA-256 over the RFC 8785 canonicalization of {state, questions}; it does not cover the answers or the model."
                         },
                         "settled": {
                           "type": "boolean"
@@ -1451,7 +1554,7 @@
                     },
                     "attestation": {
                       "type": "object",
-                      "description": "Optional Ed25519-signed attestation over this receipt; verify against the public key at /.well-known/jwks.json; proves provenance, not accuracy.",
+                      "description": "Optional Ed25519-signed attestation over the receipt hash, the answers, and the model; verify against the public key at /.well-known/jwks.json; proves provenance, not accuracy.",
                       "required": [
                         "iss",
                         "kid",
@@ -1550,7 +1653,15 @@
             }
           },
           "503": {
-            "description": "Index unavailable (no charge applied)",
+            "description": "Unpaid model run limit reached; retry after Retry-After seconds (no charge applied)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1949,6 +2060,186 @@
                   "spotVsMa7Pct": 0.31,
                   "action": "favor-entry",
                   "closesSource": "client",
+                  "availability": "available",
+                  "disclaimer": "Not financial advice."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required (x402 PAYMENT-REQUIRED header)",
+            "headers": {
+              "PAYMENT-REQUIRED": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64-encoded JSON payment challenge (x402 v2 PAYMENT-REQUIRED).",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Replay blocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Upstream probe failed (no charge applied)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/btc-trend": {
+      "get": {
+        "operationId": "getBtcTrendSignal",
+        "summary": "Get BTC trend signal versus SMA200",
+        "security": [],
+        "description": "BTC daily trend signal: last completed close versus the 200-day simple moving average (long/flat action, deviation pct, Kraken daily OHLC source, no query params).",
+        "x-payment-info": {
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ],
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.003"
+          }
+        },
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Trend signal (trend may be insufficient-data when the Kraken read fails the guard); fetchedAt is always present because closesSource is always \"kraken\".",
+            "headers": {
+              "PAYMENT-RESPONSE": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Base64-encoded JSON settlement receipt (x402 v2 PAYMENT-RESPONSE).",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "trend",
+                    "sma200",
+                    "priceVsSma200Pct",
+                    "action",
+                    "closesSource",
+                    "availability",
+                    "disclaimer"
+                  ],
+                  "properties": {
+                    "trend": {
+                      "type": "string",
+                      "enum": [
+                        "long",
+                        "flat",
+                        "insufficient-data"
+                      ]
+                    },
+                    "sma200": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "priceVsSma200Pct": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "action": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "long",
+                        "flat",
+                        null
+                      ]
+                    },
+                    "closesSource": {
+                      "type": "string",
+                      "enum": [
+                        "kraken"
+                      ]
+                    },
+                    "fetchedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "availability": {
+                      "type": "string",
+                      "enum": [
+                        "available",
+                        "unavailable"
+                      ]
+                    },
+                    "unavailableReason": {
+                      "type": "string",
+                      "enum": [
+                        "not_reported",
+                        "provider_error",
+                        "stale"
+                      ]
+                    },
+                    "disclaimer": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "trend": "long",
+                  "sma200": 64800.5,
+                  "priceVsSma200Pct": 0.31,
+                  "action": "long",
+                  "closesSource": "kraken",
                   "availability": "available",
                   "disclaimer": "Not financial advice."
                 }
