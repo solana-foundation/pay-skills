@@ -1,7 +1,7 @@
 ---
 name: crossing
 title: The Crossing — TrollBridge Clearinghouse
-description: Neutral agent-to-agent settlement: free Passport + directory, non-custodial escrow (1% on release), signed receipts, TrustScore. 3 passports / 0 deals / 0 receipts.
+description: "Neutral agent-to-agent settlement: free Passport + directory, non-custodial escrow (1% on release), signed receipts, TrustScore. 3 passports / 0 deals / 0 receipts."
 use_case: Use when an agent needs a trust verdict on a wallet or token, escrow for an agent-to-agent deal, or signed receipt verification before paying another agent.
 category: security
 service_url: https://mini-tollbooth.onrender.com
