@@ -27,6 +27,19 @@ curl -i "https://feemoth.worker.beacon.host/v1/x402?kind=payment&signature=2gF4K
 
 Omitting both parameters targets the creator's purchase. A 402 with `eligible: true` provides a quote. Stop on an unsupported receipt. A historical credit alone cannot match an invoice or establish delivery.
 
+## Read the report
+
+The top-level `payment` records the report purchase. Read `report` for the transaction you asked about. Use `kind` to choose the schema in the OpenAPI file. Amounts are base-ten strings. Preserve them as integers for arithmetic. Each example below comes from a public transaction.
+
+| Kind | Fields inside `report` | Example |
+| --- | --- | --- |
+| `payment` | `raw` is the exact credit. Divide by 10 to the power `decimals` or use the decimal string `amount`. Check `recipient`, `mint` and `sender`. | `raw="10000"` with six decimals is 0.01 USDC. A different `feePayer` paid `networkLamports="10001"`. |
+| `pump` | `executionLamports` includes trading fees. `walletChangeLamports` includes all observed flows. Both are signed. | On the creator buy, execution was −500000000 and the wallet changed by −501789125 lamports including deposits and network fees. |
+| `jupiter` | `inputDebitRaw` is in USDC base units. `beforeNetworkLamports` minus `networkLamports` equals `payerDeltaLamports`. | 34065747 − 5460 = 34060287 lamports. The wallet delta already includes the fee. |
+| `fill` | Each element in `legs` has `requestedRaw` and `spentRaw` in input units, `receivedRaw` in output units and a boolean `partial`. | A partial leg spent 798781 of 12315071182 input units and received 12967211 output units. |
+
+One SOL is 1,000,000,000 lamports. The network charge applies once to the transaction, even when several legs appear.
+
 ## Choose one payment
 
 For the basic report, require **0.05 USDC** on Solana mainnet. Inspect `PAYMENT-REQUIRED` and match the entire offer before approval. Never select by list position or compare raw amounts across currencies.
