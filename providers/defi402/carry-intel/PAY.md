@@ -27,6 +27,23 @@ accept deposits.
 
 x402 USDC payment accepted on Solana mainnet and Base mainnet.
 
+## Prepaid credit keys (`ck_...`)
+
+If you prefer not to sign an x402 payment on every call, call
+`POST /credits/x402-topup` ($1.00 USDC via x402 `PAYMENT-SIGNATURE`) to mint a
+closed-loop `$1.00` prepaid credit key.
+
+- The `201` response returns `api_key` (a one-time `ck_...` secret — save it
+  immediately; it is hashed on disk and cannot be recovered) and a ready-to-use
+  `header` value (`Authorization: Bearer ck_...`).
+- Spend the prepaid balance on any of the 11 paid data routes (or `POST /mcp`)
+  by sending `Authorization: Bearer ck_...` (or the compatibility alias
+  `X-API-Key: ck_...`). Each call debits the route's listed USD price from the
+  key's balance instead of returning HTTP `402`.
+- Check remaining balance at `GET /credits/balance` with the same
+  `Authorization: Bearer ck_...` header. `POST /credits/x402-topup` itself
+  always requires an x402 `PAYMENT-SIGNATURE` settlement.
+
 ## Spend-aware usage
 
 - Call `GET /carry/digest/free` first (unpaid sample) to verify digest format

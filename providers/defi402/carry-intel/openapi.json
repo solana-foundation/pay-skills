@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DeFi402 Carry Intel API",
-    "summary": "Read-only Hyperliquid funding-carry, anomaly, Solana Jupiter Lend liquidation, Base lending risk, and x402 v2 diagnostic telemetry paid per call via dual-chain x402 (Solana + Base USDC).",
-    "description": "Impersonal read-only market intelligence across Hyperliquid (tracked-leg funding verdicts, full-universe spot-hedgeable carry scan, extreme funding and mark-vs-oracle bps anomalies, pre-trade slippage gate, and daily settled-prints digests), Solana Jupiter Lend (89-vault liquidation-heat summary and full sorted vault risk table), Base mainnet Morpho Blue + Aave V3 lending risk, and x402 v2 compliance diagnostics. This API does not verify operator positions, trades, or returns and does not accept investor deposits or managed capital. Every x402 paid response carries a cryptographic provenance receipt (x-carry-provenance) bound to its on-chain settlement. Data license: single-buyer, no-resale — see /license.",
+    "summary": "Read-only Hyperliquid funding-carry, anomaly, Solana Jupiter Lend liquidation, Base lending risk, and x402 v2 diagnostic telemetry paid per call via dual-chain x402 (Solana + Base USDC) or prepaid ck_... credit keys.",
+    "description": "Impersonal read-only market intelligence across Hyperliquid (tracked-leg funding verdicts, full-universe spot-hedgeable carry scan, extreme funding and mark-vs-oracle bps anomalies, pre-trade slippage gate, and daily settled-prints digests), Solana Jupiter Lend (89-vault liquidation-heat summary and full sorted vault risk table), Base mainnet Morpho Blue + Aave V3 lending risk, and x402 v2 compliance diagnostics. This API does not verify operator positions, trades, or returns and does not accept investor deposits or managed capital. Every x402 paid response carries a cryptographic provenance receipt (x-carry-provenance) bound to its on-chain settlement. Paid data routes accept either per-call x402 v2 payment (PAYMENT-SIGNATURE) or a prepaid ck_... credit key issued by POST /credits/x402-topup via Authorization: Bearer ck_... (or X-API-Key: ck_...). Data license: single-buyer, no-resale — see /license.",
     "version": "1.1.0",
     "license": {
       "name": "Proprietary Data License 1.0",
@@ -17,7 +17,9 @@
     }
   ],
   "security": [
-    { "x402Payment": [] }
+    { "x402Payment": [] },
+    { "creditKeyBearer": [] },
+    { "creditKeyHeader": [] }
   ],
   "components": {
     "securitySchemes": {
@@ -26,6 +28,18 @@
         "in": "header",
         "name": "PAYMENT-SIGNATURE",
         "description": "Dual-chain x402 v2: unpaid request returns HTTP 402 with a base64 JSON challenge in PAYMENT-REQUIRED containing USDC settlement offers on Solana mainnet (solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp) and Base mainnet (eip155:8453). Sign either offer and retry with PAYMENT-SIGNATURE."
+      },
+      "creditKeyBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "ck_...",
+        "description": "Prepaid closed-loop API credit key (`ck_...`) returned in the `api_key` field of `POST /credits/x402-topup`. Send as `Authorization: Bearer ck_...` on any paid data route to debit the route's listed USD price from the prepaid balance instead of settling per call via x402. Check balance via `GET /credits/balance`."
+      },
+      "creditKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "Compatibility header alias for prepaid closed-loop API credit keys (`ck_...`) issued by `POST /credits/x402-topup`. Passing `X-API-Key: ck_...` is bridged to `Authorization: Bearer ck_...` on paid data routes."
       }
     },
     "schemas": {
@@ -40,22 +54,21 @@
               "properties": {
                 "coin": { "type": "string" },
                 "verdict": { "type": "string", "enum": ["EDGE", "BASELINE", "NEG", "UNHEDGEABLE"] },
-                "funding_ann_pct": { "type": "number", "nullable": true },
-                "hedgeable": { "type": "boolean", "nullable": true },
-                "basis": { "type": "number", "nullable": true },
+                "funding_ann_pct": { "type": ["number", "null"] },
+                "hedgeable": { "type": ["boolean", "null"] },
+                "basis": { "type": ["number", "null"] },
                 "samples_24h": { "type": "integer" },
                 "tracked": { "type": "boolean" },
                 "position_status": { "type": "string", "enum": ["unverified"] },
                 "position": {
-                  "type": "object",
-                  "nullable": true,
+                  "type": ["object", "null"],
                   "description": "Always null unless a separately verified current position disclosure is enabled."
                 }
               }
             }
           },
           "license": { "type": "string" },
-          "billing": { "type": "object", "nullable": true }
+          "billing": { "type": ["object", "null"] }
         }
       },
       "Scan": {
@@ -72,8 +85,8 @@
                 "coin": { "type": "string" },
                 "funding_ann_pct": { "type": "number" },
                 "hedgeable": { "type": "boolean" },
-                "spot_pair": { "type": "string", "nullable": true },
-                "spot_pair_day_vol_usd": { "type": "integer", "nullable": true },
+                "spot_pair": { "type": ["string", "null"] },
+                "spot_pair_day_vol_usd": { "type": ["integer", "null"] },
                 "mark_px": { "type": "number" },
                 "perp_oi_usd": { "type": "number" },
                 "verdict": { "type": "string", "enum": ["EDGE", "BASELINE", "UNHEDGEABLE"] }
@@ -88,9 +101,9 @@
           "status": { "type": "string", "enum": ["ok", "degraded"] },
           "available": { "type": "boolean" },
           "generated_at": { "type": "string", "format": "date-time" },
-          "telemetry_as_of": { "type": "string", "format": "date-time", "nullable": true },
-          "stale_minutes": { "type": "number", "nullable": true },
-          "markets_scanned": { "type": "integer", "nullable": true },
+          "telemetry_as_of": { "type": ["string", "null"], "format": "date-time" },
+          "stale_minutes": { "type": ["number", "null"] },
+          "markets_scanned": { "type": ["integer", "null"] },
           "extreme_negative_funding": { "type": "array", "items": { "type": "object" } },
           "extreme_positive_funding": { "type": "array", "items": { "type": "object" } },
           "mark_oracle_dislocations": { "type": "array", "items": { "type": "object" } },
@@ -105,8 +118,8 @@
           "pair": { "type": "string" },
           "supply_token": { "type": "string" },
           "borrow_token": { "type": "string" },
-          "tick_distance": { "type": "integer", "nullable": true },
-          "total_borrow_usd": { "type": "number", "nullable": true },
+          "tick_distance": { "type": ["integer", "null"] },
+          "total_borrow_usd": { "type": ["number", "null"] },
           "est_liquidable_debt_usd": { "type": "number" },
           "route_type": { "type": "string", "enum": ["in_protocol_dex_pool", "jupiter_aggregator"] },
           "est_slippage_bps": { "type": "number" },
@@ -120,10 +133,10 @@
           "status": { "type": "string", "enum": ["ok", "degraded"] },
           "available": { "type": "boolean" },
           "generated_at": { "type": "string", "format": "date-time" },
-          "telemetry_as_of": { "type": "string", "format": "date-time", "nullable": true },
+          "telemetry_as_of": { "type": ["string", "null"], "format": "date-time" },
           "dry_run": { "type": "boolean" },
           "vaults_monitored": { "type": "integer" },
-          "sol_price_usd": { "type": "number", "nullable": true },
+          "sol_price_usd": { "type": ["number", "null"] },
           "in_range_count": { "type": "integer" },
           "qualified_count": { "type": "integer" },
           "vaults": {
@@ -146,6 +159,49 @@
           "carry_anomalies": { "type": "object" },
           "disclaimer": { "type": "string" }
         }
+      },
+      "CreditTopupResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "api_key",
+          "header",
+          "key_id",
+          "company",
+          "paid_usd_dollars",
+          "credits_usd_dollars",
+          "bonus_usd_dollars",
+          "rail",
+          "mcp_ready",
+          "terms",
+          "warning"
+        ],
+        "properties": {
+          "ok": { "type": "boolean" },
+          "api_key": {
+            "type": "string",
+            "description": "One-time closed-loop credit key secret (`ck_...`). Save immediately; it is hashed on disk and cannot be recovered. Send via `Authorization: Bearer <api_key>` or `X-API-Key: <api_key>` to pay for data routes from this balance."
+          },
+          "header": {
+            "type": "string",
+            "description": "Pre-formatted Authorization header (`Authorization: Bearer ck_...`) ready to attach to subsequent paid data requests or `GET /credits/balance`."
+          },
+          "key_id": {
+            "type": "string",
+            "description": "Non-secret identifier for the issued credit key."
+          },
+          "company": {
+            "type": "string",
+            "description": "Organization or agent label recorded for the issued key."
+          },
+          "paid_usd_dollars": { "type": "number" },
+          "credits_usd_dollars": { "type": "number" },
+          "bonus_usd_dollars": { "type": "number" },
+          "rail": { "type": "string", "enum": ["x402-topup"] },
+          "mcp_ready": { "type": "boolean" },
+          "terms": { "type": "string" },
+          "warning": { "type": "string" }
+        }
       }
     }
   },
@@ -154,14 +210,18 @@
       "get": {
         "operationId": "getCarryDigestLatest",
         "summary": "Fetch latest daily settled Hyperliquid funding digest",
-        "description": "Returns the latest daily settled-prints Hyperliquid funding-carry digest in markdown format, covering settled hourly funding prints, annualized rates, and deploy/watch gates. Paid via Solana or Base x402 ($0.01 USDC).",
-        "security": [{ "x402Payment": [] }],
+        "description": "Returns the latest daily settled-prints Hyperliquid funding-carry digest in markdown format, covering settled hourly funding prints, annualized rates, and deploy/watch gates. Paid via Solana or Base x402 ($0.01 USDC) or prepaid ck_... credit key (`Authorization: Bearer ck_...` or `X-API-Key: ck_...`).",
+        "security": [
+          { "x402Payment": [] },
+          { "creditKeyBearer": [] },
+          { "creditKeyHeader": [] }
+        ],
         "responses": {
           "200": { "description": "Markdown digest", "content": { "text/markdown": {} } },
           "402": { "description": "Dual-chain Solana + Base x402 payment challenge" }
         },
         "x-payment-info": {
-          "price": { "fixed": { "mode": "fixed", "currency": "USD", "amount": "0.01" } },
+          "price": { "mode": "fixed", "currency": "USD", "amount": "0.01" },
           "protocols": [{ "x402": {} }]
         }
       }
@@ -170,8 +230,12 @@
       "get": {
         "operationId": "auditX402Endpoint",
         "summary": "Validate an x402 v2 endpoint or payment challenge header",
-        "description": "SSRF-safe live 402 probe (?url=https://...), offline PAYMENT-REQUIRED base64 decoder (?header=...), or canonical x402 v2 spec reference. Returns grade (A-F), compliance checks, and fix snippets. Paid via Solana or Base x402 ($0.01 USDC).",
-        "security": [{ "x402Payment": [] }],
+        "description": "SSRF-safe live 402 probe (?url=https://...), offline PAYMENT-REQUIRED base64 decoder (?header=...), or canonical x402 v2 spec reference. Returns grade (A-F), compliance checks, and fix snippets. Paid via Solana or Base x402 ($0.01 USDC) or prepaid ck_... credit key (`Authorization: Bearer ck_...` or `X-API-Key: ck_...`).",
+        "security": [
+          { "x402Payment": [] },
+          { "creditKeyBearer": [] },
+          { "creditKeyHeader": [] }
+        ],
         "parameters": [
           {
             "name": "url",
@@ -194,7 +258,7 @@
           "402": { "description": "Dual-chain Solana + Base x402 payment challenge" }
         },
         "x-payment-info": {
-          "price": { "fixed": { "mode": "fixed", "currency": "USD", "amount": "0.01" } },
+          "price": { "mode": "fixed", "currency": "USD", "amount": "0.01" },
           "protocols": [{ "x402": {} }]
         }
       }
@@ -203,14 +267,18 @@
       "get": {
         "operationId": "getX402HubBrief",
         "summary": "Fetch converged x402 and DeFi hub intelligence brief",
-        "description": "Returns live x402 dual-chain rail and MCP status, Hyperliquid carry and anomaly pulse, Solana Jupiter Lend 89-vault heat summary, and a deterministic agent routing matrix. Paid via Solana or Base x402 ($0.02 USDC).",
-        "security": [{ "x402Payment": [] }],
+        "description": "Returns live x402 dual-chain rail and MCP status, Hyperliquid carry and anomaly pulse, Solana Jupiter Lend 89-vault heat summary, and a deterministic agent routing matrix. Paid via Solana or Base x402 ($0.02 USDC) or prepaid ck_... credit key (`Authorization: Bearer ck_...` or `X-API-Key: ck_...`).",
+        "security": [
+          { "x402Payment": [] },
+          { "creditKeyBearer": [] },
+          { "creditKeyHeader": [] }
+        ],
         "responses": {
           "200": { "description": "Converged hub brief JSON", "content": { "application/json": {} } },
           "402": { "description": "Dual-chain Solana + Base x402 payment challenge" }
         },
         "x-payment-info": {
-          "price": { "fixed": { "mode": "fixed", "currency": "USD", "amount": "0.02" } },
+          "price": { "mode": "fixed", "currency": "USD", "amount": "0.02" },
           "protocols": [{ "x402": {} }]
         }
       }
@@ -219,8 +287,12 @@
       "get": {
         "operationId": "getBaseLendingRisk",
         "summary": "Fetch Base Morpho Blue and Aave V3 lending risk data",
-        "description": "Monitors 65+ live Base mainnet lending markets across Morpho Blue and Aave V3 for utilization spikes (>=85% ELEVATED, >=92% CRITICAL), LLTV liquidation cliffs, supply/borrow APY spreads, and net carry loops. Paid via Solana or Base x402 ($0.01 USDC).",
-        "security": [{ "x402Payment": [] }],
+        "description": "Monitors 65+ live Base mainnet lending markets across Morpho Blue and Aave V3 for utilization spikes (>=85% ELEVATED, >=92% CRITICAL), LLTV liquidation cliffs, supply/borrow APY spreads, and net carry loops. Paid via Solana or Base x402 ($0.01 USDC) or prepaid ck_... credit key (`Authorization: Bearer ck_...` or `X-API-Key: ck_...`).",
+        "security": [
+          { "x402Payment": [] },
+          { "creditKeyBearer": [] },
+          { "creditKeyHeader": [] }
+        ],
         "parameters": [
           {
             "name": "protocol",
@@ -243,7 +315,7 @@
           "402": { "description": "Dual-chain Solana + Base x402 payment challenge" }
         },
         "x-payment-info": {
-          "price": { "fixed": { "mode": "fixed", "currency": "USD", "amount": "0.01" } },
+          "price": { "mode": "fixed", "currency": "USD", "amount": "0.01" },
           "protocols": [{ "x402": {} }]
         }
       }
@@ -252,8 +324,12 @@
       "get": {
         "operationId": "checkPretradeGate",
         "summary": "Check pre-trade carry hedge and L2 slippage veto gate",
-        "description": "Returns deterministic GO/CAUTION/VETO decision, L2 slippage bps, spot-hedge verification, mark-vs-oracle dislocation, and 7d/30d breakeven days for a Hyperliquid coin and notional USD size. Paid via Solana or Base x402 ($0.01 USDC).",
-        "security": [{ "x402Payment": [] }],
+        "description": "Returns deterministic GO/CAUTION/VETO decision, L2 slippage bps, spot-hedge verification, mark-vs-oracle dislocation, and 7d/30d breakeven days for a Hyperliquid coin and notional USD size. Paid via Solana or Base x402 ($0.01 USDC) or prepaid ck_... credit key (`Authorization: Bearer ck_...` or `X-API-Key: ck_...`).",
+        "security": [
+          { "x402Payment": [] },
+          { "creditKeyBearer": [] },
+          { "creditKeyHeader": [] }
+        ],
         "parameters": [
           {
             "name": "coin",
@@ -277,7 +353,7 @@
           "402": { "description": "Dual-chain Solana + Base x402 payment challenge" }
         },
         "x-payment-info": {
-          "price": { "fixed": { "mode": "fixed", "currency": "USD", "amount": "0.01" } },
+          "price": { "mode": "fixed", "currency": "USD", "amount": "0.01" },
           "protocols": [{ "x402": {} }]
         }
       }
@@ -286,8 +362,12 @@
       "get": {
         "operationId": "getCarryVerdicts",
         "summary": "Fetch live tracked Hyperliquid carry funding verdicts",
-        "description": "Read-only EDGE/BASELINE/NEG funding verdicts per monitored market, with basis gates, 24h samples, and L2 + 7d/30d execution intel. Positions, trades, and returns are not verified. Paid via Solana or Base x402 ($0.02 USDC).",
-        "security": [{ "x402Payment": [] }],
+        "description": "Read-only EDGE/BASELINE/NEG funding verdicts per monitored market, with basis gates, 24h samples, and L2 + 7d/30d execution intel. Positions, trades, and returns are not verified. Paid via Solana or Base x402 ($0.02 USDC) or prepaid ck_... credit key (`Authorization: Bearer ck_...` or `X-API-Key: ck_...`).",
+        "security": [
+          { "x402Payment": [] },
+          { "creditKeyBearer": [] },
+          { "creditKeyHeader": [] }
+        ],
         "responses": {
           "200": {
             "description": "Verdicts",
@@ -302,7 +382,7 @@
           "402": { "description": "Dual-chain Solana + Base x402 payment challenge" }
         },
         "x-payment-info": {
-          "price": { "fixed": { "mode": "fixed", "currency": "USD", "amount": "0.02" } },
+          "price": { "mode": "fixed", "currency": "USD", "amount": "0.02" },
           "protocols": [{ "x402": {} }]
         }
       }
@@ -311,15 +391,19 @@
       "get": {
         "operationId": "getJupiterLendHeat",
         "summary": "Fetch Solana Jupiter Lend liquidation heat summary",
-        "description": "Impersonal read-only liquidation distance summary across 89 Solana Jupiter Lend vaults, hot vault IDs, chronic-dust flags, and WebSocket SOL oracle price. Paid via Solana or Base x402 ($0.02 USDC).",
-        "security": [{ "x402Payment": [] }],
+        "description": "Impersonal read-only liquidation distance summary across 89 Solana Jupiter Lend vaults, hot vault IDs, chronic-dust flags, and WebSocket SOL oracle price. Paid via Solana or Base x402 ($0.02 USDC) or prepaid ck_... credit key (`Authorization: Bearer ck_...` or `X-API-Key: ck_...`).",
+        "security": [
+          { "x402Payment": [] },
+          { "creditKeyBearer": [] },
+          { "creditKeyHeader": [] }
+        ],
         "responses": {
           "200": { "description": "Jupiter Lend heat telemetry JSON", "content": { "application/json": {} } },
           "402": { "description": "Dual-chain Solana + Base x402 payment challenge" },
           "503": { "description": "Telemetry snapshot temporarily unavailable" }
         },
         "x-payment-info": {
-          "price": { "fixed": { "mode": "fixed", "currency": "USD", "amount": "0.02" } },
+          "price": { "mode": "fixed", "currency": "USD", "amount": "0.02" },
           "protocols": [{ "x402": {} }]
         }
       }
@@ -328,8 +412,12 @@
       "get": {
         "operationId": "getCarryAnomalies",
         "summary": "Fetch Hyperliquid extreme funding and basis anomalies",
-        "description": "Read-only impersonal market data covering extreme negative and positive funding markets across 170+ Hyperliquid perps, mark-vs-oracle bps dislocations, spot-hedgeability flags, and snapshot freshness telemetry. Paid via Solana or Base x402 ($0.02 USDC).",
-        "security": [{ "x402Payment": [] }],
+        "description": "Read-only impersonal market data covering extreme negative and positive funding markets across 170+ Hyperliquid perps, mark-vs-oracle bps dislocations, spot-hedgeability flags, and snapshot freshness telemetry. Paid via Solana or Base x402 ($0.02 USDC) or prepaid ck_... credit key (`Authorization: Bearer ck_...` or `X-API-Key: ck_...`).",
+        "security": [
+          { "x402Payment": [] },
+          { "creditKeyBearer": [] },
+          { "creditKeyHeader": [] }
+        ],
         "responses": {
           "200": {
             "description": "Hyperliquid funding and dislocation anomalies JSON",
@@ -339,7 +427,7 @@
           "503": { "description": "Anomaly telemetry snapshot temporarily unavailable" }
         },
         "x-payment-info": {
-          "price": { "fixed": { "mode": "fixed", "currency": "USD", "amount": "0.02" } },
+          "price": { "mode": "fixed", "currency": "USD", "amount": "0.02" },
           "protocols": [{ "x402": {} }]
         }
       }
@@ -348,8 +436,12 @@
       "get": {
         "operationId": "listJupiterLendVaults",
         "summary": "List all 89 Solana Jupiter Lend vaults by risk distance",
-        "description": "Read-only dry-run shadow telemetry across all 89 Solana Jupiter Lend vaults sorted by closest tick_distance, including supply/borrow tokens, total borrow USD, estimated liquidable debt, route type, swap slippage bps, shadow net-profit estimate, and chronic-dust flags. Paid via Solana or Base x402 ($0.02 USDC).",
-        "security": [{ "x402Payment": [] }],
+        "description": "Read-only dry-run shadow telemetry across all 89 Solana Jupiter Lend vaults sorted by closest tick_distance, including supply/borrow tokens, total borrow USD, estimated liquidable debt, route type, swap slippage bps, shadow net-profit estimate, and chronic-dust flags. Paid via Solana or Base x402 ($0.02 USDC) or prepaid ck_... credit key (`Authorization: Bearer ck_...` or `X-API-Key: ck_...`).",
+        "security": [
+          { "x402Payment": [] },
+          { "creditKeyBearer": [] },
+          { "creditKeyHeader": [] }
+        ],
         "responses": {
           "200": {
             "description": "Full 89-vault Jupiter Lend risk table JSON",
@@ -359,7 +451,7 @@
           "503": { "description": "Vault telemetry snapshot temporarily unavailable" }
         },
         "x-payment-info": {
-          "price": { "fixed": { "mode": "fixed", "currency": "USD", "amount": "0.02" } },
+          "price": { "mode": "fixed", "currency": "USD", "amount": "0.02" },
           "protocols": [{ "x402": {} }]
         }
       }
@@ -368,8 +460,12 @@
       "get": {
         "operationId": "scanCarryOpportunities",
         "summary": "List all Hyperliquid spot-hedgeable carry opportunities",
-        "description": "Every positive-funding Hyperliquid perp ranked by spot-hedgeability (native + Unit spot pairs, >= $10k/day volume, live L2 $1k/$10k depth, 7d/30d settled APR, maker vs taker payback days). Paid via Solana or Base x402 ($0.03 USDC).",
-        "security": [{ "x402Payment": [] }],
+        "description": "Every positive-funding Hyperliquid perp ranked by spot-hedgeability (native + Unit spot pairs, >= $10k/day volume, live L2 $1k/$10k depth, 7d/30d settled APR, maker vs taker payback days). Paid via Solana or Base x402 ($0.03 USDC) or prepaid ck_... credit key (`Authorization: Bearer ck_...` or `X-API-Key: ck_...`).",
+        "security": [
+          { "x402Payment": [] },
+          { "creditKeyBearer": [] },
+          { "creditKeyHeader": [] }
+        ],
         "responses": {
           "200": {
             "description": "Scan",
@@ -378,7 +474,7 @@
           "402": { "description": "Dual-chain Solana + Base x402 payment challenge" }
         },
         "x-payment-info": {
-          "price": { "fixed": { "mode": "fixed", "currency": "USD", "amount": "0.03" } },
+          "price": { "mode": "fixed", "currency": "USD", "amount": "0.03" },
           "protocols": [{ "x402": {} }]
         }
       }
@@ -387,8 +483,12 @@
       "get": {
         "operationId": "getIntelAlphaBundle",
         "summary": "Fetch unified multi-venue DeFi alpha intelligence bundle",
-        "description": "Single-call x402 bundle composing Hyperliquid tracked-leg verdicts + Solana Jupiter Lend liquidation heat (top 5 hottest vaults) + Hyperliquid carry anomalies (top 10 extreme funding and mark-vs-oracle dislocation signals). Saves two round-trips vs separate calls. Paid via Solana or Base x402 ($0.03 USDC).",
-        "security": [{ "x402Payment": [] }],
+        "description": "Single-call x402 bundle composing Hyperliquid tracked-leg verdicts + Solana Jupiter Lend liquidation heat (top 5 hottest vaults) + Hyperliquid carry anomalies (top 10 extreme funding and mark-vs-oracle dislocation signals). Saves two round-trips vs separate calls. Paid via Solana or Base x402 ($0.03 USDC) or prepaid ck_... credit key (`Authorization: Bearer ck_...` or `X-API-Key: ck_...`).",
+        "security": [
+          { "x402Payment": [] },
+          { "creditKeyBearer": [] },
+          { "creditKeyHeader": [] }
+        ],
         "responses": {
           "200": {
             "description": "Unified alpha bundle JSON",
@@ -398,7 +498,7 @@
           "503": { "description": "All bundle telemetry feeds temporarily unavailable" }
         },
         "x-payment-info": {
-          "price": { "fixed": { "mode": "fixed", "currency": "USD", "amount": "0.03" } },
+          "price": { "mode": "fixed", "currency": "USD", "amount": "0.03" },
           "protocols": [{ "x402": {} }]
         }
       }
@@ -407,7 +507,7 @@
       "post": {
         "operationId": "createX402CreditTopup",
         "summary": "Create a prepaid $1.00 API credit key via x402",
-        "description": "Settles $1.00 USDC on Solana mainnet or Base mainnet via x402 and issues a one-time $1.00 closed-loop ck_... API credit key usable across all HTTP routes and MCP tools.",
+        "description": "Settles $1.00 USDC on Solana mainnet or Base mainnet via x402 (`PAYMENT-SIGNATURE`) and returns `201` with a one-time closed-loop `ck_...` secret in `api_key` plus a ready-to-use `header` (`Authorization: Bearer ck_...`). Spend the prepaid balance across any paid data route (or `POST /mcp`) by passing `Authorization: Bearer ck_...` or `X-API-Key: ck_...`, and check remaining balance via `GET /credits/balance`.",
         "security": [{ "x402Payment": [] }],
         "requestBody": {
           "required": false,
@@ -419,27 +519,43 @@
                   "company": {
                     "type": "string",
                     "description": "Optional organization or agent name to associate with the issued credit key."
-                  },
-                  "label": {
-                    "type": "string",
-                    "description": "Optional human-readable label for tracking key usage."
                   }
                 }
               },
               "example": {
-                "company": "my-agent",
-                "label": "research-runner"
+                "company": "my-agent"
               }
             }
           }
         },
         "responses": {
-          "201": { "description": "Closed-loop $1.00 credit key issued", "content": { "application/json": {} } },
+          "201": {
+            "description": "Closed-loop $1.00 credit key issued. Save `api_key` immediately; pass it as `Authorization: Bearer <api_key>` or `X-API-Key: <api_key>` to spend its balance on paid data routes.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreditTopupResponse" },
+                "example": {
+                  "ok": true,
+                  "api_key": "ck_example_one_time_key_returned_on_settle",
+                  "header": "Authorization: Bearer ck_example_one_time_key_returned_on_settle",
+                  "key_id": "ck_123456789",
+                  "company": "my-agent",
+                  "paid_usd_dollars": 1,
+                  "credits_usd_dollars": 1,
+                  "bonus_usd_dollars": 0,
+                  "rail": "x402-topup",
+                  "mcp_ready": true,
+                  "terms": "Closed-loop prepaid API access for carry-intel only: non-refundable, non-transferable, not redeemable for cash.",
+                  "warning": "Save api_key now — it is hashed on disk and cannot be recovered."
+                }
+              }
+            }
+          },
           "402": { "description": "Dual-chain Solana + Base x402 payment challenge" },
           "409": { "description": "Payment already claimed" }
         },
         "x-payment-info": {
-          "price": { "fixed": { "mode": "fixed", "currency": "USD", "amount": "1.00" } },
+          "price": { "mode": "fixed", "currency": "USD", "amount": "1.00" },
           "protocols": [{ "x402": {} }]
         }
       }
