@@ -31,7 +31,7 @@ Start with `sol-token-verdict` ($0.03): one SAFE / CAUTION / AVOID verdict for a
 All paid responses are JSON `{ service, data, ... }` with an Ed25519 signature in the `x-sig` headers.
 
 - `sol-safe-swap` `data`: `decision` (`GO` | `STOP`), `reason`, `checks[]` (`{ rule, ok, detail }`, the failed rule on STOP), and on GO `quote` (`sellAmount`, `buyAmount`, …) plus `transaction` (`{ encoding: "base64", versioned: true, data, lastValidBlockHeight }`, the unsigned transaction for the `taker` to sign); `transaction` is `null` on STOP.
-- `sol-token-verdict` `data`: `verdict` (`SAFE` | `CAUTION` | `AVOID`), `confidence`, the signals behind it, and `recommendedMaxSizeUsd`.
-- `sol-pre-trade-gate` `data`: `decision` (`GO` | `HOLD` | `STOP`) with the checks that decided it.
-- `sol-wallet-audit` `data`: a verdict (`clean` | `review` | `action_required`) and the grants behind it.
-- `sol-stablecoin-accept-check` `data`: a decision (`ACCEPT` | `REVIEW` | `REJECT`) with each check.
+- `sol-token-verdict` `data`: `verdict` (`SAFE` | `CAUTION` | `AVOID`, or `UNKNOWN` when a key source cannot be read, which is not charged), `confidence`, the `reasons`, and `recommendedMaxSizeUsd`.
+- `sol-pre-trade-gate` `data`: `gate` (`GO` | `HOLD` | `STOP`) with the `verdict`, the `reasons` and `recommendedMaxSizeUsd`. `sol-pre-trade-bundle` uses the same `gate` field and adds `checks` (safety, holders, market).
+- `sol-wallet-audit` `data`: `verdict` (`clean` | `review` | `action_required`) and the `grants` behind it.
+- `sol-stablecoin-accept-check` `data`: `decision` (`ACCEPT` | `REVIEW` | `REJECT`) with each of the `checks`.
