@@ -54,7 +54,7 @@ closed-loop `$1.00` prepaid credit key.
 - Use `GET /intel/alpha-bundle` ($0.03) when you need verdicts, top-5 Jupiter
   Lend vaults, and top-10 Hyperliquid anomalies together — cheaper and faster
   than calling `/carry/verdicts`, `/defi/jupiter-lend/heat`, and
-  `/carry/anomalies` separately ($0.06 total).
+  `/carry/anomalies` separately ($0.04 total).
 - Use `GET /defi/jupiter-lend/heat` ($0.01) for aggregate liquidation-distance
   summaries; switch to `GET /defi/jupiter-lend/vaults` ($0.02) only when you
   need the full 89-vault sorted risk table.
