@@ -1,8 +1,8 @@
 ---
 name: aptu
 title: "aptu.dev"
-description: "Machine-payable x402 API for autonomous agents: typed decision judging, domain agent-readiness audits and fixes, x402 conformance pre-flight, BTC/SOL regime gates, and Quebec enterprise and construction licence lookups."
-use_case: "Typed noul/choice/score judgments for agents or CI, domain readiness audits and fixes, x402 pre-flight, BTC/SOL regime gates, and Quebec enterprise or licence lookups."
+description: "Machine-payable x402 API for autonomous agents: typed decision judging, domain agent-readiness audits and fixes, BTC/SOL regime gates, and Quebec enterprise and construction licence lookups."
+use_case: "Typed noul/choice/score judgments for agents or CI, domain readiness audits and fixes, BTC/SOL regime gates, and Quebec enterprise or licence lookups."
 category: devtools
 service_url: https://aptu.dev
 version: v1
@@ -21,9 +21,8 @@ Capabilities:
 - Typed decision judging: ask named yes/no, choice, or ordered-score questions
   about JSON state and get calibrated answers with a settlement receipt and an
   Ed25519-signed attestation verifiable offline.
-- Domain agent-readiness: audit any domain's surfaces for agents, re-probe and
-  generate ready-to-host artifacts, and pre-flight a resource's x402
-  conformance before listing.
+- Domain agent-readiness: audit any domain's surfaces for agents, or re-probe
+  it and generate ready-to-host artifacts.
 - Market regime gates: spot-vs-moving-average bull/bear checks for BTC and
   SOL, plus a combined cross-rail verdict.
 - Quebec open-data lookups: enterprise resolution by NEQ or name and

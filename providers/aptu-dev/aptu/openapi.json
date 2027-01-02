@@ -984,7 +984,7 @@
             "in": "query",
             "required": true,
             "example": "BOMBARDIER",
-            "description": "10-digit NEQ (exact match) or company name (normalized exact/prefix match).",
+            "description": "10-digit NEQ (exact match) or company name (normalized exact, prefix, or substring match).",
             "schema": {
               "type": "string",
               "minLength": 2,
@@ -1199,7 +1199,7 @@
             "in": "query",
             "required": true,
             "example": "1234567890",
-            "description": "10-digit RBQ licence number or NEQ (exact match) or holder name (normalized prefix match).",
+            "description": "10-digit RBQ licence number, with or without dashes (1234567890 or 1234-5678-90, exact match), 10-digit NEQ (exact match), or holder name (normalized prefix match).",
             "schema": {
               "type": "string",
               "minLength": 2,
@@ -1445,7 +1445,7 @@
                     }
                   },
                   "timeout_ms": {
-                    "type": "number",
+                    "type": "integer",
                     "minimum": 10000,
                     "maximum": 60000,
                     "description": "Optional per-request timeout cap in ms; the upstream call is aborted at the effective cap (default 60000; values under 10000 or over 60000 are rejected)."
@@ -1642,6 +1642,16 @@
               }
             }
           },
+          "409": {
+            "description": "Replay blocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "424": {
             "description": "Upstream probe failed (no charge applied)",
             "content": {
@@ -1662,258 +1672,6 @@
                 }
               }
             },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/x402-preflight": {
-      "post": {
-        "operationId": "runX402Preflight",
-        "summary": "Run an x402 conformance pre-flight",
-        "security": [],
-        "description": "Graded 0-100 x402 protocol conformance pre-flight check for a deployed resource URL, with per-failure remedies; rubric: https://aptu.dev/x402-preflight-checks",
-        "x-payment-info": {
-          "protocols": [
-            {
-              "x402": {}
-            }
-          ],
-          "price": {
-            "mode": "fixed",
-            "currency": "USD",
-            "amount": "0.05"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "url"
-                ],
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "pattern": "^https://"
-                  },
-                  "resource": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Explicit resource URL to probe when the manifest advertises several."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Preflight report (score + grade + findings)",
-            "headers": {
-              "PAYMENT-RESPONSE": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Base64-encoded JSON settlement receipt (x402 v2 PAYMENT-RESPONSE).",
-                "required": true
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "url",
-                    "probedResource",
-                    "rubricVersion",
-                    "score",
-                    "grade",
-                    "summary",
-                    "findings"
-                  ],
-                  "properties": {
-                    "url": {
-                      "type": "string"
-                    },
-                    "probedResource": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "probedFacilitator": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "rubricVersion": {
-                      "type": "string"
-                    },
-                    "score": {
-                      "type": "number"
-                    },
-                    "grade": {
-                      "type": "string",
-                      "enum": [
-                        "A",
-                        "B",
-                        "C",
-                        "D"
-                      ]
-                    },
-                    "summary": {
-                      "type": "object",
-                      "required": [
-                        "fails",
-                        "warns"
-                      ],
-                      "properties": {
-                        "fails": {
-                          "type": "number"
-                        },
-                        "warns": {
-                          "type": "number"
-                        }
-                      }
-                    },
-                    "findings": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "check",
-                          "pass",
-                          "severity",
-                          "detail",
-                          "ms",
-                          "hint",
-                          "specRef"
-                        ],
-                        "properties": {
-                          "check": {
-                            "type": "string"
-                          },
-                          "pass": {
-                            "type": "boolean"
-                          },
-                          "severity": {
-                            "type": "string",
-                            "enum": [
-                              "fail",
-                              "warn"
-                            ]
-                          },
-                          "detail": {
-                            "type": "string"
-                          },
-                          "ms": {
-                            "type": "number"
-                          },
-                          "hint": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "specRef": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                },
-                "example": {
-                  "url": "https://seller.example.com/v1/paid",
-                  "probedResource": "https://seller.example.com/v1/paid",
-                  "probedFacilitator": null,
-                  "rubricVersion": "aptu-preflight-1",
-                  "score": 96,
-                  "grade": "A",
-                  "summary": {
-                    "fails": 0,
-                    "warns": 1
-                  },
-                  "findings": [
-                    {
-                      "check": "manifest_dual_timestamp",
-                      "pass": false,
-                      "severity": "warn",
-                      "detail": "Manifest carries 'updated' but not 'updated_at'.",
-                      "ms": 12,
-                      "hint": "Publish both 'updated' and 'updated_at' on the manifest.",
-                      "specRef": null
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "402": {
-            "description": "Payment required (x402 PAYMENT-REQUIRED header)",
-            "headers": {
-              "PAYMENT-REQUIRED": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Base64-encoded JSON payment challenge (x402 v2 PAYMENT-REQUIRED).",
-                "required": true
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Replay blocked",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "424": {
-            "description": "Upstream probe failed (no charge applied)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1959,7 +1717,7 @@
             "in": "query",
             "required": false,
             "example": "63500,64200,64800,65100,64700,65500,66000",
-            "description": "Comma-separated list of exactly 7 daily closes, oldest first; omit to read Kraken.",
+            "description": "Comma-separated list of exactly 7 daily closes, no spaces, oldest first; omit to read Kraken.",
             "schema": {
               "type": "string",
               "pattern": "^[0-9]+(\\.[0-9]+)?(,[0-9]+(\\.[0-9]+)?){6}$"
@@ -2170,7 +1928,8 @@
                     "action",
                     "closesSource",
                     "availability",
-                    "disclaimer"
+                    "disclaimer",
+                    "fetchedAt"
                   ],
                   "properties": {
                     "trend": {
@@ -2342,7 +2101,7 @@
             "in": "query",
             "required": false,
             "example": "140,142,144,146,148,150,152",
-            "description": "Comma-separated list of exactly 7 daily closes, oldest first; omit to read Kraken.",
+            "description": "Comma-separated list of exactly 7 daily closes, no spaces, oldest first; omit to read Kraken.",
             "schema": {
               "type": "string",
               "pattern": "^[0-9]+(\\.[0-9]+)?(,[0-9]+(\\.[0-9]+)?){6}$"
