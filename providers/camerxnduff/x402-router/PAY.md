@@ -1,7 +1,7 @@
 ---
 name: x402-router
 title: "X402 Router"
-description: "Live x402 directory and router: 80,000+ live-verified endpoints across 7,300+ hosts, with reliability scores, free search and preflight, and paid best-match routing for $0.01 USDC on Base and Solana."
+description: "Live x402 directory and router: 100,000+ live-verified x402 API endpoints across 7,000+ hosts, with reliability scores, free search and preflight, and paid best-match routing for $0.01 USDC on Base, Solana and more."
 use_case: "Use when an agent needs to find a live, working x402 API for a task, compare x402 endpoints by price, chain and reliability, check an endpoint before paying, or route to the best match with backups."
 category: search
 service_url: https://x402route.com
@@ -10,7 +10,7 @@ openapi:
 ---
 
 X402 Router is a live directory and router for x402 (HTTP 402 pay-per-call)
-APIs. It tracks 80,000+ live-verified endpoints across 7,300+ hosts,
+APIs. It tracks 100,000+ live-verified x402 API endpoints across 7,000+ hosts,
 re-probes them, validates each 402 body and scores reliability from 0 to 100.
 
 Free endpoints (no payment):
@@ -22,7 +22,7 @@ Free endpoints (no payment):
 - `GET /reliability`, `GET /compare`, `GET /status/endpoint?url=<endpoint>`:
   reliability scores and head-to-head comparisons.
 
-Paid endpoints (x402 USDC on Base and Solana mainnet):
+Paid endpoints (x402 USDC on Base, Solana and more):
 
 - `/route/paid` (GET or POST, $0.01 USDC): full ranked list of live-tested x402
   APIs matching the filters, with a ready-to-pay best pick and backups.
@@ -34,7 +34,6 @@ up to 3 free calls per wallet and per IP per UTC day, subject to a shared
 pool of 100 calls per day.
 
 Hosted MCP server (Streamable HTTP, no auth): `POST https://x402route.com/mcp`.
-Graded A (100/100) by Glimind.
 
 ## Spend-aware usage
 
