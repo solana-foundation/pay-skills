@@ -36,7 +36,7 @@ closed-loop `$1.00` prepaid credit key.
 - The `201` response returns `api_key` (a one-time `ck_...` secret — save it
   immediately; it is hashed on disk and cannot be recovered) and a ready-to-use
   `header` value (`Authorization: Bearer ck_...`).
-- Spend the prepaid balance on any of the 11 paid data routes (or `POST /mcp`)
+- Spend the prepaid balance on any of the 24 paid data routes (or `POST /mcp`)
   by sending `Authorization: Bearer ck_...` (or the compatibility alias
   `X-API-Key: ck_...`). Each call debits the route's listed USD price from the
   key's balance instead of returning HTTP `402`.
@@ -55,7 +55,7 @@ closed-loop `$1.00` prepaid credit key.
   Lend vaults, and top-10 Hyperliquid anomalies together — cheaper and faster
   than calling `/carry/verdicts`, `/defi/jupiter-lend/heat`, and
   `/carry/anomalies` separately ($0.06 total).
-- Use `GET /defi/jupiter-lend/heat` ($0.02) for aggregate liquidation-distance
+- Use `GET /defi/jupiter-lend/heat` ($0.01) for aggregate liquidation-distance
   summaries; switch to `GET /defi/jupiter-lend/vaults` ($0.02) only when you
   need the full 89-vault sorted risk table.
 - Use `GET /carry/digest/latest` ($0.01) for the daily settled-prints markdown
